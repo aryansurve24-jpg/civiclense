@@ -1,0 +1,22 @@
+.env
+.env.*
+!.env.example
+**/.venv/
+**/venv/
+**/__pycache__/
+**/*.py[cod]
+**/node_modules/
+**/dist/
+**/.pytest_cache/
+*.db
+*.sqlite
+*.sqlite3
+backend/uploads/
+# Oversized unoptimized 3D backups (GitHub 100 MB limit; optimized GLBs are tracked)
+frontend/public/models/Meshy_AI_Green_Garbage_Truck_20261227_texture_obj/
+frontend/public/models/garbage_truck/garbage.glb
+frontend/public/models/garbage_truck/truck-empty.glb
+frontend/public/models/garbage_truck/garbage_truck.glb
+.DS_Store
+.idea/
+.vscode/

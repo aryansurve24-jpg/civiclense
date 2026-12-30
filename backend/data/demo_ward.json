@@ -1,0 +1,19 @@
+{
+  "overview": {
+    "ward_name": "Demo Ward 07",
+    "area_label": "Synthetic demonstration area",
+    "total_candidates": 18,
+    "high_priority": 5,
+    "pending_inspections": 7,
+    "under_reporting_zones": 3,
+    "waste_contribution_kg": 12.4,
+    "local_daily_benchmark_kg": 24.0,
+    "synthetic": true
+  },
+  "candidates": [
+    {"id":"CL-001","issue_type":"Drainage","label":"Low-lying drainage hotspot","zone":"North","priority_score":3.60,"confidence":0.82,"issue_likelihood":0.90,"reporting_propensity":0.20,"severity_weight":5,"evidence_freshness":"2 days ago","inspection_status":"pending","latitude":19.0760,"longitude":72.8777},
+    {"id":"CL-002","issue_type":"Waste","label":"Possible missed collection cluster","zone":"East","priority_score":2.88,"confidence":0.76,"issue_likelihood":0.80,"reporting_propensity":0.10,"severity_weight":4,"evidence_freshness":"1 day ago","inspection_status":"pending","latitude":19.0790,"longitude":72.8810},
+    {"id":"CL-003","issue_type":"Road","label":"Road-surface inspection flag","zone":"South","priority_score":1.75,"confidence":0.61,"issue_likelihood":0.70,"reporting_propensity":0.50,"severity_weight":5,"evidence_freshness":"8 days ago","inspection_status":"pending","latitude":19.0710,"longitude":72.8750},
+    {"id":"CL-004","issue_type":"Streetlight","label":"Dark road-segment inspection flag","zone":"West","priority_score":1.20,"confidence":0.48,"issue_likelihood":0.60,"reporting_propensity":0.60,"severity_weight":5,"evidence_freshness":"12 days ago","inspection_status":"deferred","latitude":19.0730,"longitude":72.8700}
+  ]
+}
