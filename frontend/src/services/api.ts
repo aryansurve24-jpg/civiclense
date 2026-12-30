@@ -87,6 +87,7 @@ export interface AuthUser {
   primary_role: 'CITIZEN' | 'ORGANISATION' | 'PLATFORM_ADMIN'
   status: 'ACTIVE' | 'PENDING_APPROVAL' | 'PENDING_INVITATION' | 'SUSPENDED'
   has_citizen_profile: boolean
+  ward_code: string | null
   active_organisation_id: string | null
   memberships: MembershipSummary[]
   last_login_at: string | null

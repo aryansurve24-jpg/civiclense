@@ -31,7 +31,7 @@ export default function AiReviewPlaceholder({ items }: AiReviewPlaceholderProps)
                 <p>{item.rationale}</p>
               </div>
               <div className="ai-hitl-scores">
-                <div><small>PRIORITY</small><strong>{item.priorityScore.toFixed(2)}</strong></div>
+                <div><small>PRIORITY</small><strong>{Math.round(item.priorityScore)}</strong></div>
                 <div><small>CONFIDENCE</small><strong>{item.confidenceScore}%</strong></div>
               </div>
             </div>

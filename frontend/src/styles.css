@@ -329,3 +329,74 @@
   .mini-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
+/* Module 1 Phase 1 — Unified Overview additions */
+.stats-row-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.health-pill{display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap}
+.health-healthy{background:#E8F6EC;color:#1F6F3B}
+.health-watch{background:#FEF3C7;color:#92400E}
+.health-critical{background:#FEE4E2;color:#B42318}
+.health-insufficient_data{background:#F3EDFD;color:#6E3EC9;border:1px dashed #8250DF}
+.cov-sufficient_data{background:#E8F6EC;color:#1F6F3B}
+.health-text.health-healthy{color:#1F6F3B}
+.health-text.health-watch{color:#B54708}
+.health-text.health-critical{color:#B42318}
+.health-text.health-insufficient_data{color:#6E3EC9}
+.cov-text.cov-sufficient_data{color:#1F6F3B}
+.cov-text.cov-no_reports{color:#57606A}
+.cov-text.cov-insufficient_data{color:#6E3EC9}
+
+.citizen-ward-panel{margin-top:17px}
+.ward-empty-box{background:#F6F8FA;border:1px dashed #D0D7DE;border-radius:8px;padding:20px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.ward-empty-box p{margin:0;color:#4E5D53;font-size:13px;max-width:560px}
+.citizen-ward-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.mini-kpi{background:#FAFBFB;border:1px solid #E5E8EC;border-radius:8px;padding:10px 12px}
+.mini-kpi small{display:block;font-size:9px;font-weight:700;letter-spacing:.4px;color:#656D76}
+.mini-kpi strong{display:block;font-size:18px;color:#1C2B22;margin-top:4px;font-variant-numeric:tabular-nums}
+.mini-kpi span{display:block;font-size:10px;color:#656D76;margin-top:2px}
+.citizen-ward-issues{border-top:1px solid #E5E8EC;padding-top:10px}
+.issue-pill-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:6px}
+.issue-pill-card{background:#FFFFFF;border:1px solid #D0D7DE;border-radius:6px;padding:9px 11px;display:flex;flex-direction:column;gap:2px}
+.issue-pill-card span{font-size:11px;color:#57606A;font-weight:600}
+.issue-pill-card strong{font-size:18px;color:#216E39;font-variant-numeric:tabular-nums}
+.issue-pill-card small{font-size:10px;color:#656D76}
+.panel-divider{border:0;border-top:1px solid #E5E8EC;margin:18px 0}
+.ward-assoc-block h3{margin:0 0 4px;font:700 14px Manrope;color:#1C2B22}
+
+.org-impact-panel{margin-bottom:17px}
+.org-impact-toggles{display:flex;gap:6px;flex-wrap:wrap}
+.org-impact-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(260px,1fr);gap:16px;align-items:center}
+.org-impact-truck{border:1px solid #E5E8EC;border-radius:8px;overflow:hidden;background:#FFFFFF}
+.org-impact-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.org-impact-stat{background:#FAFBFB;border:1px solid #E5E8EC;border-radius:8px;padding:12px}
+.org-impact-stat.highlight{background:#E8F6EC;border-color:#B7E0C2}
+.org-impact-stat small{display:block;font-size:9px;font-weight:700;color:#656D76;letter-spacing:.4px}
+.org-impact-stat strong{display:block;font-size:20px;color:#1C2B22;margin-top:4px;font-variant-numeric:tabular-nums}
+.org-impact-stat.highlight strong{color:#1F6F3B}
+.org-impact-stat span{display:block;font-size:10px;color:#656D76;margin-top:2px}
+
+@media(max-width:1100px){
+  .stats-row-3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .citizen-ward-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .issue-pill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .org-impact-grid{grid-template-columns:1fr}
+}
+@media(max-width:640px){
+  .stats-row-3,.citizen-ward-kpis,.issue-pill-grid,.org-impact-stats{grid-template-columns:1fr}
+}
+
+/* Module 1 Phase 2 — IssueDistributionChart & RankedPriorityLocations */
+.issue-empty-state{background:#F6F8FA;border:1px dashed #D0D7DE;border-radius:8px;padding:22px 16px;text-align:center;display:flex;flex-direction:column;gap:4px;color:#57606A;font-size:12px}
+.issue-empty-state strong{color:#24292F;font-size:13px}
+.issue-breakdown-strip{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #E5E8EC}
+.issue-breakdown-chip{display:inline-flex;align-items:center;gap:6px;background:#F6F8FA;border:1px solid #E5E8EC;border-radius:6px;padding:4px 9px;font-size:11px;color:#4E5D53}
+.issue-breakdown-chip b{color:#1C2B22;font-weight:600}
+.issue-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.issue-compact-wrap{padding-top:4px}
+.issue-compact-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:11px;font-weight:600;color:#4E5D53}
+.issue-compact-head small{font-weight:500;color:#656D76}
+.ranked-table tbody tr:hover{background:#F6F8FA}
+.ranked-row-selected{background:#E8F6EC !important;box-shadow:inset 3px 0 0 #216E39}
+.rank-num{color:#216E39;font-variant-numeric:tabular-nums}
+.num-col{font-variant-numeric:tabular-nums;color:#1C2B22}
+
+

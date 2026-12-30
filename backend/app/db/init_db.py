@@ -7,11 +7,13 @@ from app.db.mongo import ensure_indexes, get_mongo_db, new_id
 logger = logging.getLogger("civiclens.init_db")
 
 DEFAULT_WARDS = [
-    {"code": "WARD-01", "name": "Central Market Ward", "city": "Demo City", "state": "Demo State"},
-    {"code": "WARD-02", "name": "North Drainage Ward", "city": "Demo City", "state": "Demo State"},
-    {"code": "WARD-03", "name": "East Transit Ward", "city": "Demo City", "state": "Demo State"},
-    {"code": "WARD-04", "name": "South Residential Ward", "city": "Demo City", "state": "Demo State"},
-    {"code": "WARD-07", "name": "Demo Ward 07", "city": "Demo City", "state": "Demo State"},
+    {"code": "WARD-01", "name": "Central Market Ward", "city": "Bengaluru", "state": "Karnataka"},
+    {"code": "WARD-02", "name": "North Drainage Ward", "city": "Bengaluru", "state": "Karnataka"},
+    {"code": "WARD-03", "name": "East Transit Ward", "city": "Bengaluru", "state": "Karnataka"},
+    {"code": "WARD-04", "name": "South Residential Ward", "city": "Bengaluru", "state": "Karnataka"},
+    {"code": "WARD-07", "name": "Demo Ward 07", "city": "Bengaluru", "state": "Karnataka"},
+    {"code": "WARD-11", "name": "Shivaji Nagar Ward", "city": "Pune", "state": "Maharashtra"},
+    {"code": "WARD-12", "name": "Kothrud Green Ward", "city": "Pune", "state": "Maharashtra"},
 ]
 
 

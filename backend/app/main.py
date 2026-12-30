@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.admin_routes import router as admin_router
 from app.api.auth_routes import router as auth_router
 from app.api.org_routes import router as org_router
+from app.api.overview_routes import router as overview_router
 from app.api.routes import router as core_router
 from app.core.config import settings
 from app.db.init_db import init_database
@@ -43,6 +44,7 @@ app.include_router(core_router, prefix="/api")
 app.include_router(auth_router, prefix="/api")
 app.include_router(org_router, prefix="/api")
 app.include_router(admin_router, prefix="/api")
+app.include_router(overview_router, prefix="/api")
 
 
 @app.get("/health")

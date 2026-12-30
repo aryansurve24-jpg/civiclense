@@ -88,3 +88,7 @@ class AdminUserUpdateRequest(BaseModel):
 class AdminInviteOrgAdminRequest(BaseModel):
     email: EmailStr
     target_org_approval_status: Literal["ACTIVE", "PENDING_APPROVAL"] = "ACTIVE"
+
+
+class CitizenWardUpdateRequest(BaseModel):
+    ward_code: str | None = Field(default=None, max_length=32)

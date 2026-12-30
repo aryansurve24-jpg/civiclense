@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, Building2, ClipboardList, FileText, Plus, ScrollText, Shield, Users } from 'lucide-react'
 import {
   Bar,
@@ -15,20 +15,21 @@ import {
 } from 'recharts'
 import AuthenticatedShell from '../components/auth/AuthenticatedShell'
 import KpiCardRow from '../components/dashboard/KpiCardRow'
+import IssueDistributionChart from '../components/dashboard/IssueDistributionChart'
+import RankedPriorityLocations from '../components/dashboard/RankedPriorityLocations'
 import IntelligenceMap from '../components/map/IntelligenceMap'
 import AiReviewPlaceholder from '../components/dashboard/AiReviewPlaceholder'
 import { useAuth } from '../contexts/AuthContext'
 import { ApiError, apiRequest } from '../services/api'
 import {
-  getAccessibleWards,
-  getAiReviewQueuePreview,
-  getFilterOptions,
-  getFilteredIncidents,
-  getOrganisationPerformanceRows,
-  getPlatformOperationalAnalytics,
-  getWardStatistics,
-} from '../services/dashboardService'
-import type { KpiMetric, MapFilters } from '../types/dashboard'
+  fetchAdminOverview,
+  toAiReviewCards,
+  toMapIncidents,
+  toMapWards,
+  type AdminOverviewResponse,
+  type ApiRankedLocationItem,
+} from '../services/overviewApi'
+import type { MapFilters } from '../types/dashboard'
 
 interface ApplicationRow {
   id: string
@@ -93,6 +94,13 @@ export default function AdminDashboardPage() {
     status: 'all',
   })
 
+  const mapSectionRef = useRef<HTMLElement>(null)
+  const [selectedRefId, setSelectedRefId] = useState<string | null>(null)
+  const [selectionNotice, setSelectionNotice] = useState<string | null>(null)
+  const [overview, setOverview] = useState<AdminOverviewResponse | null>(null)
+  const [loadingOverview, setLoadingOverview] = useState(true)
+  const [overviewError, setOverviewError] = useState<string | null>(null)
+
   const [applications, setApplications] = useState<ApplicationRow[]>([])
   const [orgs, setOrgs] = useState<OrgRow[]>([])
   const [users, setUsers] = useState<UserRow[]>([])
@@ -112,61 +120,51 @@ export default function AdminDashboardPage() {
     initial_status: 'ACTIVE',
   })
 
-  const filterOptions = useMemo(() => getFilterOptions(), [])
+  const loadOverview = useCallback(async () => {
+    setLoadingOverview(true)
+    setOverviewError(null)
+    try {
+      const resp = await fetchAdminOverview({
+        period: mapFilters.period,
+        stateCity: mapFilters.stateCity,
+        wardCode: mapFilters.wardCode,
+        organisationId: mapFilters.organisationId,
+        category: mapFilters.category,
+        priority: mapFilters.priority,
+        status: mapFilters.status,
+      })
+      setOverview(resp)
+    } catch (err) {
+      setOverviewError(err instanceof ApiError ? err.message : 'Unable to load platform overview.')
+    } finally {
+      setLoadingOverview(false)
+    }
+  }, [mapFilters])
 
-  const accessibleWards = useMemo(
-    () => getAccessibleWards({ role: 'PLATFORM_ADMIN', stateCity: mapFilters.stateCity }),
-    [mapFilters.stateCity]
-  )
+  useEffect(() => {
+    if (nav === 'overview') loadOverview()
+  }, [nav, loadOverview])
 
-  const filteredIncidents = useMemo(
-    () => getFilteredIncidents({ role: 'PLATFORM_ADMIN', filters: mapFilters }),
-    [mapFilters]
-  )
+  const mapWards = useMemo(() => (overview ? toMapWards(overview.wards) : []), [overview])
+  const mapIncidents = useMemo(() => (overview ? toMapIncidents(overview.map_items) : []), [overview])
+  const aiQueue = useMemo(() => (overview ? toAiReviewCards(overview.ai_review_queue) : []), [overview])
 
-  const wardStats = useMemo(
-    () => getWardStatistics({ wards: accessibleWards, incidents: filteredIncidents, period: mapFilters.period }),
-    [accessibleWards, filteredIncidents, mapFilters.period]
-  )
+  useEffect(() => {
+    if (!selectedRefId || !overview) return
+    const stillVisible = overview.map_items.some(
+      (m) => m.candidate_id === selectedRefId || m.id === selectedRefId
+    )
+    if (!stillVisible) {
+      setSelectedRefId(null)
+      setSelectionNotice('Previously selected location was cleared because it no longer matches the active filters.')
+    }
+  }, [overview, selectedRefId])
 
-  const orgPerf = useMemo(() => getOrganisationPerformanceRows(mapFilters.period), [mapFilters.period])
-  const opsAnalytics = useMemo(() => getPlatformOperationalAnalytics(mapFilters.period), [mapFilters.period])
-  const aiQueue = useMemo(() => getAiReviewQueuePreview(), [])
-
-  const adminKpis: KpiMetric[] = useMemo(() => {
-    const highUnres = filteredIncidents.filter((i) => i.priority === 'HIGH' && i.status !== 'resolved').length
-    const pendingInsp = filteredIncidents.filter((i) => i.status === 'pending_inspection').length
-    return [
-      {
-        id: 'citizens',
-        label: 'REGISTERED CITIZENS',
-        value: opsAnalytics.registeredCitizens.toLocaleString(),
-        sublabel: `${opsAnalytics.activeContributors} active contributors (demo)`,
-        tone: 'green',
-      },
-      {
-        id: 'orgs',
-        label: 'REGISTERED ORGANISATIONS',
-        value: String(orgPerf.length),
-        sublabel: 'NGOs & Municipal Authorities (demo)',
-        tone: 'violet',
-      },
-      {
-        id: 'high-unres',
-        label: 'HIGH-PRIORITY UNRESOLVED',
-        value: String(highUnres),
-        sublabel: 'Across current map filter',
-        tone: 'amber',
-      },
-      {
-        id: 'pending-insp',
-        label: 'PENDING INSPECTIONS',
-        value: String(pendingInsp),
-        sublabel: 'Awaiting human field verification',
-        tone: 'blue',
-      },
-    ]
-  }, [filteredIncidents, opsAnalytics, orgPerf.length])
+  const handleSelectRankedLocation = useCallback((item: ApiRankedLocationItem) => {
+    setSelectionNotice(null)
+    setSelectedRefId(item.candidate_id || item.id)
+    mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [])
 
   const refreshAll = useCallback(async () => {
     try {
@@ -315,160 +313,231 @@ export default function AdminDashboardPage() {
 
       {nav === 'overview' && (
         <>
-          <KpiCardRow items={adminKpis} />
+          {overviewError && <div className="auth-alert auth-alert-error" role="alert">{overviewError}</div>}
 
-          <IntelligenceMap
-            title="Platform Intelligence Map"
-            subtitle="Cross-organisation incident clusters, ward coverage gaps, and data quality indicators (synthetic demo coordinates)."
-            incidents={filteredIncidents}
-            wards={accessibleWards}
-            filters={mapFilters}
-            onFiltersChange={setMapFilters}
-            showRegionFilter
-            showOrgFilter
-            stateCityOptions={filterOptions.stateCities}
-            organisationOptions={filterOptions.organisations}
-            height={500}
-          />
-
-          {/* A. Organisation Performance */}
-          <section className="panel">
-            <div className="panel-heading">
-              <div>
-                <h2>A. Organisation Performance Comparison</h2>
-                <p>NGOs vs Municipal Authorities — reports, resolution rates, verified field-work, and inspection completion (synthetic demo)</p>
-              </div>
-            </div>
-            <div className="chart-wrap">
-              <ResponsiveContainer width="100%" height={240}>
-                <BarChart data={orgPerf}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E8EC" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#57606A' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#57606A' }} />
-                  <Tooltip />
-                  <Legend />
-                  <Bar dataKey="resolutionRatePct" name="Resolution %" fill="#216E39" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="inspectionCompletionRatePct" name="Inspection %" fill="#7BC96F" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="table-scroll" style={{ marginTop: 14 }}>
-              <table className="data-table">
-                <thead>
-                  <tr><th>Organisation</th><th>Type</th><th>Reports</th><th>Resolved</th><th>Pending</th><th>Resolution</th><th>Verified Activities</th><th>Verified Waste</th><th>Inspection %</th></tr>
-                </thead>
-                <tbody>
-                  {orgPerf.map((o) => (
-                    <tr key={o.organisationId}>
-                      <td><strong>{o.name}</strong><div className="cell-sub">{o.city}, {o.state}</div></td>
-                      <td>{o.orgType}</td>
-                      <td>{o.reportsReceived}</td>
-                      <td>{o.casesResolved}</td>
-                      <td>{o.pendingCases}</td>
-                      <td>{o.resolutionRatePct}%</td>
-                      <td>{o.verifiedFieldActivities}</td>
-                      <td>{o.verifiedWasteKg.toFixed(1)} kg</td>
-                      <td>{o.inspectionCompletionRatePct}%</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          {/* B. Citizen Participation & C. Operational Intelligence */}
-          <div className="ops-two-col">
+          {loadingOverview && !overview ? (
             <section className="panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>B. Citizen Participation (Aggregate)</h2>
-                  <p>No personal reporter details displayed</p>
-                </div>
-              </div>
-              <div className="mini-stat-grid">
-                <div><small>Registered citizens</small><strong>{opsAnalytics.registeredCitizens.toLocaleString()}</strong></div>
-                <div><small>Active contributors</small><strong>{opsAnalytics.activeContributors.toLocaleString()}</strong></div>
-                <div><small>Reporting</small><strong>{opsAnalytics.reportingContributions.toLocaleString()}</strong></div>
-                <div><small>Field-work</small><strong>{opsAnalytics.fieldWorkContributions.toLocaleString()}</strong></div>
-              </div>
-              <ResponsiveContainer width="100%" height={200}>
-                <BarChart data={opsAnalytics.geoDist}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E8EC" />
-                  <XAxis dataKey="region" tick={{ fontSize: 11, fill: '#57606A' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#57606A' }} />
-                  <Tooltip />
-                  <Legend />
-                  <Bar dataKey="reporting" name="Reporting" fill="#239A3B" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="fieldWork" name="Field-work" fill="#196127" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <p className="auth-card-sub">Loading platform-wide intelligence from backend API…</p>
             </section>
+          ) : (
+            overview && (
+              <>
+                <KpiCardRow items={overview.kpis} />
 
-            <section className="panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>C. Operational Intelligence Trends</h2>
-                  <p>Unresolved vs resolved incident volume & priority breakdown</p>
+                <IntelligenceMap
+                  sectionRef={mapSectionRef}
+                  title="Platform Intelligence Map"
+                  subtitle="Cross-organisation candidate clusters, ward coverage gaps, and data quality indicators (synthetic demo coordinates)."
+                  incidents={mapIncidents}
+                  wards={mapWards}
+                  filters={mapFilters}
+                  onFiltersChange={setMapFilters}
+                  showRegionFilter
+                  showOrgFilter
+                  stateCityOptions={overview.filter_options.state_cities}
+                  organisationOptions={overview.filter_options.organisations}
+                  selectedRefId={selectedRefId}
+                  onSelectedRefChange={(id) => {
+                    setSelectionNotice(null)
+                    setSelectedRefId(id)
+                  }}
+                  height={500}
+                />
+
+                <RankedPriorityLocations
+                  items={overview.ranked_high_priority_locations}
+                  selectedRefId={selectedRefId}
+                  onSelect={handleSelectRankedLocation}
+                  selectionNotice={selectionNotice}
+                  subtitle="Platform-wide high-priority candidates ordered by backend priority score (0–100). Respects all active region, ward, organisation, and status filters."
+                />
+
+                <IssueDistributionChart
+                  items={overview.issue_distribution}
+                  metric="incidents"
+                  subtitle="Platform-wide distribution across all four civic issue categories, synced to every active Admin filter."
+                />
+
+                {/* A. Organisation Performance */}
+                <section className="panel">
+                  <div className="panel-heading">
+                    <div>
+                      <h2>A. Organisation Performance Comparison</h2>
+                      <p>NGOs vs Municipal Authorities — respects active date, region, ward, org & category filters</p>
+                    </div>
+                  </div>
+                  <div className="chart-wrap">
+                    <ResponsiveContainer width="100%" height={240}>
+                      <BarChart data={overview.organisation_performance}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E5E8EC" />
+                        <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#57606A' }} />
+                        <YAxis tick={{ fontSize: 11, fill: '#57606A' }} />
+                        <Tooltip />
+                        <Legend />
+                        <Bar dataKey="resolution_rate_pct" name="Resolution %" fill="#216E39" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="inspection_completion_rate_pct" name="Inspection %" fill="#7BC96F" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="table-scroll" style={{ marginTop: 14 }}>
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Organisation</th>
+                          <th>Type</th>
+                          <th>Cands</th>
+                          <th>Reports</th>
+                          <th>Resolved</th>
+                          <th>Pending Cases</th>
+                          <th>Resolution</th>
+                          <th>Insp. Done / Pend</th>
+                          <th>Verified Waste</th>
+                          <th>Contributions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {overview.organisation_performance.map((o) => (
+                          <tr key={o.organisation_id}>
+                            <td><strong>{o.name}</strong><div className="cell-sub">{o.city}, {o.state}</div></td>
+                            <td>{o.org_type}</td>
+                            <td>{o.total_candidates}</td>
+                            <td>{o.reports_received}</td>
+                            <td>{o.cases_resolved}</td>
+                            <td>{o.pending_cases}</td>
+                            <td>{o.resolution_rate_pct}%</td>
+                            <td>{o.completed_inspections} / {o.pending_inspections} ({o.inspection_completion_rate_pct}%)</td>
+                            <td>{o.verified_waste_kg.toFixed(1)} kg</td>
+                            <td>{o.total_contributions}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+
+                {/* B. Citizen Participation & C. Operational Intelligence */}
+                <div className="ops-two-col">
+                  <section className="panel">
+                    <div className="panel-heading">
+                      <div>
+                        <h2>B. Citizen Participation (Aggregate)</h2>
+                        <p>No personal reporter details displayed</p>
+                      </div>
+                    </div>
+                    <div className="mini-stat-grid">
+                      <div><small>Registered citizens</small><strong>{overview.citizen_participation.registered_citizens.toLocaleString()}</strong></div>
+                      <div><small>Active contributors</small><strong>{overview.citizen_participation.active_contributors.toLocaleString()}</strong></div>
+                      <div><small>Reports (verified)</small><strong>{overview.citizen_participation.reports_submitted.toLocaleString()} ({overview.citizen_participation.reports_verified})</strong></div>
+                      <div><small>Field-work / waste</small><strong>{overview.citizen_participation.field_activities_completed.toLocaleString()} · {overview.citizen_participation.verified_waste_kg.toFixed(1)} kg</strong></div>
+                    </div>
+                    <ResponsiveContainer width="100%" height={200}>
+                      <BarChart data={overview.citizen_participation.geo_distribution}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E5E8EC" />
+                        <XAxis dataKey="region" tick={{ fontSize: 11, fill: '#57606A' }} />
+                        <YAxis tick={{ fontSize: 11, fill: '#57606A' }} />
+                        <Tooltip />
+                        <Legend />
+                        <Bar dataKey="reporting" name="Reporting" fill="#239A3B" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="field_work" name="Field-work" fill="#196127" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </section>
+
+                  <section className="panel">
+                    <div className="panel-heading">
+                      <div>
+                        <h2>C. Operational Intelligence Trends</h2>
+                        <p>Unresolved vs resolved incident volume & priority breakdown (filtered)</p>
+                      </div>
+                    </div>
+                    <ResponsiveContainer width="100%" height={175}>
+                      <LineChart data={overview.unresolved_trend}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E5E8EC" />
+                        <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#57606A' }} />
+                        <YAxis tick={{ fontSize: 11, fill: '#57606A' }} />
+                        <Tooltip />
+                        <Legend />
+                        <Line type="monotone" dataKey="unresolved" name="Unresolved" stroke="#B42318" strokeWidth={2} />
+                        <Line type="monotone" dataKey="resolved" name="Resolved" stroke="#216E39" strokeWidth={2} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                    <ResponsiveContainer width="100%" height={140}>
+                      <BarChart data={overview.priority_distribution} layout="vertical">
+                        <XAxis type="number" tick={{ fontSize: 11, fill: '#57606A' }} />
+                        <YAxis type="category" dataKey="name" tick={{ fontSize: 11, fill: '#24292F' }} width={58} />
+                        <Tooltip />
+                        <Bar dataKey="value" name="Candidates" radius={[0, 4, 4, 0]}>
+                          {overview.priority_distribution.map((entry) => (
+                            <Cell key={entry.name} fill={entry.fill} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </section>
                 </div>
-              </div>
-              <ResponsiveContainer width="100%" height={175}>
-                <LineChart data={opsAnalytics.unresolvedTrend}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E8EC" />
-                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#57606A' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#57606A' }} />
-                  <Tooltip />
-                  <Legend />
-                  <Line type="monotone" dataKey="unresolved" name="Unresolved" stroke="#B42318" strokeWidth={2} />
-                  <Line type="monotone" dataKey="resolved" name="Resolved" stroke="#216E39" strokeWidth={2} />
-                </LineChart>
-              </ResponsiveContainer>
-              <ResponsiveContainer width="100%" height={140}>
-                <BarChart data={opsAnalytics.priorityDist} layout="vertical">
-                  <XAxis type="number" tick={{ fontSize: 11, fill: '#57606A' }} />
-                  <YAxis type="category" dataKey="name" tick={{ fontSize: 11, fill: '#24292F' }} width={58} />
-                  <Tooltip />
-                  <Bar dataKey="value" name="Incidents" radius={[0, 4, 4, 0]}>
-                    {opsAnalytics.priorityDist.map((entry) => (
-                      <Cell key={entry.name} fill={entry.fill} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </section>
-          </div>
 
-          <section className="panel">
-            <div className="panel-heading">
-              <div>
-                <h2>Ward-wise Coverage & Under-Reporting Indicators</h2>
-                <p>Separates observed wards with no reports from wards with insufficient data</p>
-              </div>
-            </div>
-            <div className="table-scroll">
-              <table className="data-table">
-                <thead>
-                  <tr><th>Ward</th><th>Region</th><th>Coverage Status</th><th>Incidents</th><th>High Unres.</th><th>Backlog</th><th>Verified Waste</th><th>Resolution</th></tr>
-                </thead>
-                <tbody>
-                  {wardStats.map((w) => (
-                    <tr key={w.wardCode}>
-                      <td><strong>{w.wardCode}</strong><div className="cell-sub">{w.wardName}</div></td>
-                      <td>{w.city}, {w.state}</td>
-                      <td><span className={`cov-pill cov-${w.coverageStatus}`}>{w.coverageStatus.replace('_', ' ')}</span></td>
-                      <td>{w.totalIncidents}</td>
-                      <td>{w.highPriorityUnresolved}</td>
-                      <td>{w.pendingInspections}</td>
-                      <td>{w.verifiedWasteKg.toFixed(1)} kg</td>
-                      <td>{w.resolutionRatePct}%</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                <section className="panel">
+                  <div className="panel-heading">
+                    <div>
+                      <h2>Ward Health Classification & Reporting Coverage</h2>
+                      <p>Operational health score (0–100) is evaluated separately from reporting coverage and under-reporting</p>
+                    </div>
+                    <span className="status-pill status-pending">
+                      Under-reporting: {overview.under_reporting.display_value} ({overview.under_reporting.display_sublabel})
+                    </span>
+                  </div>
+                  <div className="table-scroll">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Ward</th>
+                          <th>Region</th>
+                          <th>Health Status</th>
+                          <th>Reporting Coverage</th>
+                          <th>Candidates</th>
+                          <th>High Unres.</th>
+                          <th>Pending Insp.</th>
+                          <th>Verified Waste</th>
+                          <th>Resolution</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {overview.wards.map((w) => (
+                          <tr key={w.ward_code}>
+                            <td><strong>{w.ward_code}</strong><div className="cell-sub">{w.ward_name}</div></td>
+                            <td>{w.city}, {w.state}</td>
+                            <td>
+                              <span className={`health-pill health-${w.health_status.toLowerCase()}`} title={w.health_explanation}>
+                                {w.health_status.replace(/_/g, ' ')}
+                              </span>
+                              <div className="cell-sub">{w.health_score !== null ? `${w.health_score}/100` : 'Score withheld'}</div>
+                            </td>
+                            <td>
+                              <span className={`cov-pill cov-${w.reporting_coverage.toLowerCase()}`}>
+                                {w.reporting_coverage.replace(/_/g, ' ')}
+                              </span>
+                              <div className="cell-sub">
+                                {w.is_under_reporting ? 'Flagged (<50% baseline)' : `${w.observed_reports}/${w.expected_baseline} reps`}
+                              </div>
+                            </td>
+                            <td>{w.total_candidates}</td>
+                            <td>{w.high_priority_unresolved}</td>
+                            <td>{w.pending_inspections}</td>
+                            <td>{w.verified_waste_kg.toFixed(1)} kg</td>
+                            <td>{w.resolution_rate_pct}%</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="cell-sub" style={{ marginTop: 10 }}>{overview.synthetic_notice}</p>
+                </section>
 
-          {/* D. Future Human-in-the-Loop AI Architecture Preview */}
-          <AiReviewPlaceholder items={aiQueue} />
+                {/* D. Future Human-in-the-Loop AI Architecture Preview */}
+                <AiReviewPlaceholder items={aiQueue} />
+              </>
+            )
+          )}
         </>
       )}
 

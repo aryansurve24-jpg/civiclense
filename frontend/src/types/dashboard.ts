@@ -51,6 +51,7 @@ export interface FieldActivityRecord {
 
 export interface IncidentRecord {
   id: string
+  candidateId?: string
   title: string
   category: IncidentCategory
   priority: IncidentPriority

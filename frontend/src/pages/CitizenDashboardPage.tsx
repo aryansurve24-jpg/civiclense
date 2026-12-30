@@ -1,11 +1,20 @@
-import { useMemo, useState } from 'react'
-import { Activity, Building2, UserCheck } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Activity, Building2, MapPin, ShieldCheck, UserCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import AuthenticatedShell from '../components/auth/AuthenticatedShell'
 import DashboardFilterBar from '../components/dashboard/DashboardFilterBar'
 import ContributionPanel from '../components/dashboard/ContributionPanel'
+import IssueDistributionChart from '../components/dashboard/IssueDistributionChart'
 import { useAuth } from '../contexts/AuthContext'
-import { getCitizenDashboardData } from '../services/dashboardService'
+import { ApiError } from '../services/api'
+import {
+  fetchCitizenOverview,
+  fetchSupportedWards,
+  toContributionPanelData,
+  updateCitizenWard,
+  type CitizenOverviewResponse,
+  type SupportedWard,
+} from '../services/overviewApi'
 import type { DashboardFilters } from '../types/dashboard'
 
 function periodLabel(period: DashboardFilters['period']) {
@@ -15,18 +24,78 @@ function periodLabel(period: DashboardFilters['period']) {
 }
 
 export default function CitizenDashboardPage() {
-  const { user } = useAuth()
+  const { user, updateUser } = useAuth()
   const [nav, setNav] = useState('overview')
   const [filters, setFilters] = useState<DashboardFilters>({
     period: 'last_12_months',
     contributionType: 'all',
   })
 
-  const dashboard = useMemo(() => getCitizenDashboardData(filters), [filters])
+  const [overview, setOverview] = useState<CitizenOverviewResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const [wards, setWards] = useState<SupportedWard[]>([])
+  const [selectedWard, setSelectedWard] = useState<string>(user?.ward_code || '')
+  const [savingWard, setSavingWard] = useState(false)
+  const [wardMessage, setWardMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+
+  useEffect(() => {
+    setSelectedWard(user?.ward_code || '')
+  }, [user?.ward_code])
+
+  const loadOverview = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const resp = await fetchCitizenOverview({
+        period: filters.period,
+        contributionType: filters.contributionType,
+      })
+      setOverview(resp)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to load citizen overview.')
+    } finally {
+      setLoading(false)
+    }
+  }, [filters.period, filters.contributionType])
+
+  useEffect(() => {
+    if (nav === 'overview') loadOverview()
+  }, [nav, loadOverview, user?.ward_code])
+
+  useEffect(() => {
+    if (nav === 'account') {
+      fetchSupportedWards()
+        .then(setWards)
+        .catch(() => setWardMessage({ type: 'err', text: 'Unable to load supported ward list.' }))
+    }
+  }, [nav])
+
+  const handleSaveWard = async (wardCode: string | null) => {
+    setSavingWard(true)
+    setWardMessage(null)
+    try {
+      const resp = await updateCitizenWard(wardCode)
+      updateUser(resp.user)
+      setWardMessage({ type: 'ok', text: resp.message })
+    } catch (err) {
+      setWardMessage({ type: 'err', text: err instanceof ApiError ? err.message : 'Failed to save ward.' })
+    } finally {
+      setSavingWard(false)
+    }
+  }
+
+  const contributionData = useMemo(
+    () => (overview ? toContributionPanelData(overview.contribution) : null),
+    [overview]
+  )
 
   const activeOrg = user?.memberships.find(
     (m) => m.organisation_status === 'ACTIVE' && m.status === 'ACTIVE'
   )
+
+  const wardAgg = overview?.ward_overview ?? null
 
   return (
     <AuthenticatedShell
@@ -41,9 +110,9 @@ export default function CitizenDashboardPage() {
     >
       <div className="page-heading">
         <div>
-          <div className="eyebrow">PERSONAL CIVIC CONTRIBUTION · SYNTHETIC DEMO DATA</div>
+          <div className="eyebrow">PERSONAL CIVIC CONTRIBUTION · SYNTHETIC OPERATIONAL DATA</div>
           <h1>Good day, {user?.full_name}.</h1>
-          <p>{dashboard.subtitle}</p>
+          <p>Personal verified environmental impact and read-only aggregate overview for your associated ward.</p>
         </div>
         {activeOrg && (
           <Link to="/dashboard/organisation" className="auth-btn-secondary">
@@ -60,21 +129,118 @@ export default function CitizenDashboardPage() {
             contributionTypeLabel="Contribution filter"
           />
 
-          <ContributionPanel
-            data={dashboard.contribution}
-            secondaryStats={dashboard.secondaryStats}
-            syntheticNotice={dashboard.syntheticNotice}
-            periodResetKey={`${filters.period}:${filters.contributionType}`}
-            periodSuffix={periodLabel(filters.period)}
-            methodologyNote="Citizen total contributions = reports submitted + completed field activities. Physical waste handled (kg) and the 3D truck fill strictly reflect verified field-work records only — never report counts. All metrics shown here are synthetic demo data."
-          />
+          {error && (
+            <div className="auth-alert auth-alert-error" role="alert">
+              {error}
+            </div>
+          )}
+
+          {loading && !overview ? (
+            <section className="panel">
+              <p className="auth-card-sub">Loading overview from backend API…</p>
+            </section>
+          ) : (
+            overview &&
+            contributionData && (
+              <>
+                <ContributionPanel
+                  data={contributionData}
+                  secondaryStats={overview.secondary_stats}
+                  syntheticNotice={overview.synthetic_notice}
+                  periodResetKey={`${filters.period}:${filters.contributionType}`}
+                  periodSuffix={periodLabel(filters.period)}
+                  methodologyNote="Citizen total contributions = reports submitted + completed field activities. Physical waste handled (kg) and the 3D truck fill strictly reflect verified completed field-work records only — never report counts. Operational analytics are synthetic demo data served by the unified backend API."
+                />
+
+                <section className="panel citizen-ward-panel" aria-label="Citizen Ward Overview">
+                  <div className="panel-heading">
+                    <div>
+                      <h2>
+                        <MapPin size={16} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
+                        Citizen Ward Overview (Read-only Aggregate)
+                      </h2>
+                      <p>
+                        {wardAgg
+                          ? `${wardAgg.ward_code} — ${wardAgg.ward_name}, ${wardAgg.city} · Updated ${new Date(wardAgg.latest_data_updated_at).toLocaleString()}`
+                          : 'Aggregate indicators strictly scoped to your personal associated ward.'}
+                      </p>
+                    </div>
+                    <span className="status-pill status-active">
+                      <ShieldCheck size={12} style={{ verticalAlign: 'text-bottom', marginRight: 4 }} />
+                      Aggregate only · No PII
+                    </span>
+                  </div>
+
+                  {!wardAgg ? (
+                    <div className="ward-empty-box">
+                      <p>{overview.ward_empty_message || 'No ward is currently associated with your account.'}</p>
+                      <button
+                        type="button"
+                        className="auth-btn-primary"
+                        onClick={() => setNav('account')}
+                      >
+                        Select your ward in Account Details
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="citizen-ward-kpis">
+                        <div className="mini-kpi">
+                          <small>TOTAL DETECTED CANDIDATES</small>
+                          <strong>{wardAgg.total_detected_candidates}</strong>
+                        </div>
+                        <div className="mini-kpi">
+                          <small>HIGH-PRIORITY LOCATIONS</small>
+                          <strong>{wardAgg.high_priority_inspection_locations}</strong>
+                        </div>
+                        <div className="mini-kpi">
+                          <small>PENDING INSPECTIONS</small>
+                          <strong>{wardAgg.pending_inspections}</strong>
+                        </div>
+                        <div className="mini-kpi">
+                          <small>WARD HEALTH STATUS</small>
+                          <strong className={`health-text health-${wardAgg.health_status.toLowerCase()}`}>
+                            {wardAgg.health_status.replace(/_/g, ' ')}
+                          </strong>
+                          <span>{wardAgg.health_score !== null ? `Score ${wardAgg.health_score}/100` : 'Score withheld'}</span>
+                        </div>
+                        <div className="mini-kpi">
+                          <small>REPORTING COVERAGE</small>
+                          <strong className={`cov-text cov-${wardAgg.reporting_coverage.toLowerCase()}`}>
+                            {wardAgg.reporting_coverage.replace(/_/g, ' ')}
+                          </strong>
+                          <span>
+                            {wardAgg.is_under_reporting ? 'Below 50% reporting baseline' : 'Separate from health score'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="citizen-ward-issues">
+                        <IssueDistributionChart
+                          items={wardAgg.issue_distribution}
+                          metric="candidates"
+                          compact
+                          title="Issue distribution in your ward (aggregate only)"
+                        />
+                      </div>
+
+                      <p className="cell-sub" style={{ marginTop: 10 }}>
+                        {wardAgg.health_explanation} This read-only view omits individual reports, evidence details,
+                        contact information, and internal organisation records.
+                      </p>
+                    </>
+                  )}
+                </section>
+              </>
+            )
+          )}
         </>
       ) : (
         <section className="panel">
           <div className="panel-heading">
             <div>
-              <h2>Account details</h2>
-              <p>Read-only snapshot from your authenticated MongoDB user record</p>
+              <h2>Account details & ward association</h2>
+              <p>Read-only profile from MongoDB with optional personal ward selection</p>
             </div>
           </div>
           <dl className="detail-grid">
@@ -83,8 +249,56 @@ export default function CitizenDashboardPage() {
             <div><dt>Phone</dt><dd>{user?.phone || '—'}</dd></div>
             <div><dt>Primary role</dt><dd><span className="status-pill status-active">{user?.primary_role}</span></dd></div>
             <div><dt>Status</dt><dd>{user?.status}</dd></div>
+            <div><dt>Personal associated ward</dt><dd>{user?.ward_code || 'Not selected'}</dd></div>
             <div><dt>Organisation memberships</dt><dd>{user?.memberships.length || 0}</dd></div>
           </dl>
+
+          <hr className="panel-divider" />
+
+          <div className="ward-assoc-block">
+            <h3>Associated ward (optional)</h3>
+            <p className="cell-sub">
+              Stored independently from any organisation membership on your MongoDB user record. Only validated wards
+              from the backend catalogue are accepted.
+            </p>
+            {wardMessage && (
+              <div className={`auth-alert auth-alert-${wardMessage.type === 'ok' ? 'success' : 'error'}`} role="status">
+                {wardMessage.text}
+              </div>
+            )}
+            <div className="admin-inline-form" style={{ marginTop: 10 }}>
+              <select
+                aria-label="Select your ward"
+                value={selectedWard}
+                onChange={(e) => setSelectedWard(e.target.value)}
+              >
+                <option value="">No ward selected</option>
+                {wards.map((w) => (
+                  <option key={w.code} value={w.code}>
+                    {w.code} — {w.name} ({w.city || '—'})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="auth-btn-primary"
+                disabled={savingWard}
+                onClick={() => handleSaveWard(selectedWard || null)}
+              >
+                {savingWard ? 'Saving…' : 'Save ward'}
+              </button>
+              {user?.ward_code && (
+                <button
+                  type="button"
+                  className="auth-btn-secondary"
+                  disabled={savingWard}
+                  onClick={() => handleSaveWard(null)}
+                >
+                  Clear ward
+                </button>
+              )}
+            </div>
+          </div>
         </section>
       )}
     </AuthenticatedShell>

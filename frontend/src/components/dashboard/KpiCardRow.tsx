@@ -14,8 +14,9 @@ export interface KpiCardRowProps {
 
 export default function KpiCardRow({ items }: KpiCardRowProps) {
   if (!items.length) return null
+  const gridClass = items.length >= 6 ? 'stats-row stats-row-3' : 'stats-row'
   return (
-    <div className="stats-row" role="region" aria-label="Key overview metrics">
+    <div className={gridClass} role="region" aria-label="Key overview metrics">
       {items.map((kpi) => {
         const tone = kpi.tone || 'green'
         const Icon = TONE_ICONS[tone]

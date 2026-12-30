@@ -1,18 +1,22 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, MailPlus, RefreshCw, ShieldAlert, Trash2, Users } from 'lucide-react'
 import AuthenticatedShell from '../components/auth/AuthenticatedShell'
 import KpiCardRow from '../components/dashboard/KpiCardRow'
 import ContributionPanel from '../components/dashboard/ContributionPanel'
+import IssueDistributionChart from '../components/dashboard/IssueDistributionChart'
+import RankedPriorityLocations from '../components/dashboard/RankedPriorityLocations'
+import OrganisationTruckPanel from '../components/dashboard/OrganisationTruckPanel'
 import IntelligenceMap from '../components/map/IntelligenceMap'
 import { useAuth } from '../contexts/AuthContext'
 import { ApiError, apiRequest } from '../services/api'
 import {
-  getAccessibleWards,
-  getFilteredIncidents,
-  getOrganisationDashboardData,
-  getTeamPerformanceRows,
-  getWardStatistics,
-} from '../services/dashboardService'
+  fetchOrganisationOverview,
+  toContributionPanelData,
+  toMapIncidents,
+  toMapWards,
+  type ApiRankedLocationItem,
+  type OrganisationOverviewResponse,
+} from '../services/overviewApi'
 import type { DashboardFilters, MapFilters } from '../types/dashboard'
 
 interface OrgMemberRow {
@@ -72,6 +76,13 @@ export default function OrganisationDashboardPage() {
   })
   const [contribType, setContribType] = useState<DashboardFilters['contributionType']>('all')
 
+  const mapSectionRef = useRef<HTMLElement>(null)
+  const [selectedRefId, setSelectedRefId] = useState<string | null>(null)
+  const [selectionNotice, setSelectionNotice] = useState<string | null>(null)
+  const [overview, setOverview] = useState<OrganisationOverviewResponse | null>(null)
+  const [loadingOverview, setLoadingOverview] = useState(false)
+  const [overviewError, setOverviewError] = useState<string | null>(null)
+
   const [members, setMembers] = useState<OrgMemberRow[]>([])
   const [invitations, setInvitations] = useState<OrgInviteRow[]>([])
   const [wards, setWards] = useState<WardItem[]>([])
@@ -79,44 +90,32 @@ export default function OrganisationDashboardPage() {
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteRole, setInviteRole] = useState<(typeof ROLE_OPTIONS)[number]>('FIELD_OFFICER')
   const [inviteWards, setInviteWards] = useState<string[]>([])
+  const [editingMemberWards, setEditingMemberWards] = useState<Record<string, string[]>>({})
 
-  const accessibleWards = useMemo(
-    () => getAccessibleWards({ role: 'ORGANISATION', orgType, assignedWards }),
-    [orgType, assignedWards]
-  )
+  const loadOverview = useCallback(async () => {
+    if (!orgId) return
+    setLoadingOverview(true)
+    setOverviewError(null)
+    try {
+      const resp = await fetchOrganisationOverview(orgId, {
+        period: mapFilters.period,
+        contributionType: contribType,
+        wardCode: mapFilters.wardCode,
+        category: mapFilters.category,
+        priority: mapFilters.priority,
+        status: mapFilters.status,
+      })
+      setOverview(resp)
+    } catch (err) {
+      setOverviewError(err instanceof ApiError ? err.message : 'Unable to load organisation overview.')
+    } finally {
+      setLoadingOverview(false)
+    }
+  }, [orgId, mapFilters.period, mapFilters.wardCode, mapFilters.category, mapFilters.priority, mapFilters.status, contribType])
 
-  const filteredIncidents = useMemo(
-    () =>
-      getFilteredIncidents({
-        role: 'ORGANISATION',
-        orgType,
-        assignedWards,
-        filters: mapFilters,
-      }),
-    [orgType, assignedWards, mapFilters]
-  )
-
-  const wardStats = useMemo(
-    () => getWardStatistics({ wards: accessibleWards, incidents: filteredIncidents, period: mapFilters.period }),
-    [accessibleWards, filteredIncidents, mapFilters.period]
-  )
-
-  const teamPerformance = useMemo(() => getTeamPerformanceRows(orgType), [orgType])
-
-  const dashboard = useMemo(
-    () =>
-      getOrganisationDashboardData({
-        orgType,
-        organisationName: orgName,
-        assignedWards,
-        filters: {
-          period: mapFilters.period,
-          contributionType: contribType,
-          wardCode: mapFilters.wardCode,
-        },
-      }),
-    [orgType, orgName, assignedWards, mapFilters.period, mapFilters.wardCode, contribType]
-  )
+  useEffect(() => {
+    if (nav === 'overview') loadOverview()
+  }, [nav, loadOverview])
 
   const loadAdminData = useCallback(async () => {
     if (!orgId) return
@@ -130,6 +129,9 @@ export default function OrganisationDashboardPage() {
         ])
         setMembers(memResp.items)
         setInvitations(invResp.items)
+        setEditingMemberWards(
+          Object.fromEntries(memResp.items.map((m) => [m.id, m.ward_ids || []]))
+        )
       }
     } catch (err) {
       setMessage({ type: 'err', text: err instanceof ApiError ? err.message : 'Unable to load organisation records.' })
@@ -139,6 +141,30 @@ export default function OrganisationDashboardPage() {
   useEffect(() => {
     if (nav === 'members') loadAdminData()
   }, [nav, loadAdminData])
+
+  const mapWards = useMemo(() => (overview ? toMapWards(overview.wards) : []), [overview])
+  const mapIncidents = useMemo(() => (overview ? toMapIncidents(overview.map_items) : []), [overview])
+  const contributionData = useMemo(
+    () => (overview ? toContributionPanelData(overview.contribution) : null),
+    [overview]
+  )
+
+  useEffect(() => {
+    if (!selectedRefId || !overview) return
+    const stillVisible = overview.map_items.some(
+      (m) => m.candidate_id === selectedRefId || m.id === selectedRefId
+    )
+    if (!stillVisible) {
+      setSelectedRefId(null)
+      setSelectionNotice('Previously selected location was cleared because it no longer matches the active filters.')
+    }
+  }, [overview, selectedRefId])
+
+  const handleSelectRankedLocation = useCallback((item: ApiRankedLocationItem) => {
+    setSelectionNotice(null)
+    setSelectedRefId(item.candidate_id || item.id)
+    mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [])
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -232,10 +258,11 @@ export default function OrganisationDashboardPage() {
         <div>
           <div className="eyebrow">
             {orgType === 'MUNICIPAL_AUTHORITY' ? 'MUNICIPAL AUTHORITY' : 'NGO'} ·{' '}
-            {assignedWards.length > 0 ? `ASSIGNED WARDS: ${assignedWards.join(', ')}` : 'AUTHORISED ORG WARDS'} · SYNTHETIC DEMO
+            {assignedWards.length > 0 ? `ASSIGNED WARDS: ${assignedWards.join(', ')}` : 'AUTHORISED ORG WARDS'} ·{' '}
+            SYNTHETIC OPERATIONAL DATA
           </div>
           <h1>{orgName}</h1>
-          <p>Operational ward intelligence scoped to your organisation membership ({user?.full_name}).</p>
+          <p>Operational ward intelligence scoped strictly to organisation ID <code>{orgId}</code> ({user?.full_name}).</p>
         </div>
       </div>
 
@@ -248,98 +275,198 @@ export default function OrganisationDashboardPage() {
 
       {nav === 'overview' ? (
         <>
-          <KpiCardRow items={dashboard.kpis} />
+          {overviewError && <div className="auth-alert auth-alert-error" role="alert">{overviewError}</div>}
 
-          <IntelligenceMap
-            title="Ward Intelligence Map"
-            subtitle="Authorised ward incident candidates, inspection statuses, and coverage gaps (synthetic demo coordinates)."
-            incidents={filteredIncidents}
-            wards={accessibleWards}
-            filters={mapFilters}
-            onFiltersChange={setMapFilters}
-            height={450}
-          />
-
-          <div className="ops-two-col">
+          {loadingOverview && !overview ? (
             <section className="panel">
+              <p className="auth-card-sub">Loading scoped organisation overview from backend API…</p>
+            </section>
+          ) : overview && (overview.data_scope_note || overview.wards.length === 0) ? (
+            <section className="panel" aria-label="Organisation scope empty state">
               <div className="panel-heading">
                 <div>
-                  <h2>Ward-wise Incident Statistics</h2>
-                  <p>No reports and insufficient data are distinguished explicitly</p>
+                  <h2>No operational data in this organisation scope yet</h2>
+                  <p>Organisation ID: <code>{orgId}</code></p>
                 </div>
               </div>
-              <div className="table-scroll">
-                <table className="data-table">
-                  <thead>
-                    <tr><th>Ward</th><th>Coverage</th><th>Incidents</th><th>High Unres.</th><th>Backlog</th><th>Verified Waste</th><th>Resolved</th></tr>
-                  </thead>
-                  <tbody>
-                    {wardStats.map((w) => (
-                      <tr key={w.wardCode}>
-                        <td><strong>{w.wardCode}</strong><div className="cell-sub">{w.wardName}</div></td>
-                        <td><span className={`cov-pill cov-${w.coverageStatus}`}>{w.coverageStatus.replace('_', ' ')}</span></td>
-                        <td>{w.totalIncidents}</td>
-                        <td>{w.highPriorityUnresolved}</td>
-                        <td>{w.pendingInspections}</td>
-                        <td>{w.verifiedWasteKg.toFixed(1)} kg</td>
-                        <td>{w.resolutionRatePct}%</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="ward-empty-box">
+                <p>
+                  {overview.data_scope_note ||
+                    'No wards are currently assigned or available for this organisation scope. Assign supported wards before viewing operational metrics and the ward map.'}
+                </p>
+                {isOrgAdmin && (
+                  <button
+                    type="button"
+                    className="auth-btn-primary"
+                    onClick={() => setNav('members')}
+                  >
+                    Assign wards in Member Management
+                  </button>
+                )}
               </div>
             </section>
+          ) : (
+            overview &&
+            contributionData && (
+              <>
+                <KpiCardRow items={overview.kpis} />
 
-            <section className="panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>Field Team & Member Performance</h2>
-                  <p>Inspection backlog and verified field-work output (synthetic demo)</p>
+                <IntelligenceMap
+                  sectionRef={mapSectionRef}
+                  title="Ward Intelligence Map"
+                  subtitle="Authorised ward candidates & incidents, inspection statuses, and coverage gaps (synthetic demo coordinates)."
+                  incidents={mapIncidents}
+                  wards={mapWards}
+                  filters={mapFilters}
+                  onFiltersChange={setMapFilters}
+                  selectedRefId={selectedRefId}
+                  onSelectedRefChange={(id) => {
+                    setSelectionNotice(null)
+                    setSelectedRefId(id)
+                  }}
+                  height={450}
+                />
+
+                <RankedPriorityLocations
+                  items={overview.ranked_high_priority_locations}
+                  selectedRefId={selectedRefId}
+                  onSelect={handleSelectRankedLocation}
+                  selectionNotice={selectionNotice}
+                  subtitle="Scoped strictly to your organisation's authorised wards. Click any row to focus and open its detail drawer on the map above."
+                />
+
+                <IssueDistributionChart
+                  items={overview.issue_distribution}
+                  metric="incidents"
+                  subtitle="All scoped incidents (single-category, including system-detected incidents without citizen reports) — reconciled separately from citizen-reported incident IDs in the KPI card."
+                />
+
+                <div className="ops-two-col">
+                  <section className="panel">
+                    <div className="panel-heading">
+                      <div>
+                        <h2>Ward Health & Reporting Coverage</h2>
+                        <p>Operational health score (0–100) is kept separate from reporting coverage</p>
+                      </div>
+                    </div>
+                    <div className="table-scroll">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Ward</th>
+                            <th>Health</th>
+                            <th>Coverage</th>
+                            <th>Cands</th>
+                            <th>Incidents</th>
+                            <th>High Unres.</th>
+                            <th>Pending Insp.</th>
+                            <th>Verified Waste</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {overview.wards.length === 0 ? (
+                            <tr><td colSpan={8} className="cell-sub">No authorised wards in the current dataset scope.</td></tr>
+                          ) : (
+                            overview.wards.map((w) => (
+                              <tr key={w.ward_code}>
+                                <td>
+                                  <strong>{w.ward_code}</strong>
+                                  <div className="cell-sub">{w.ward_name}</div>
+                                </td>
+                                <td>
+                                  <span className={`health-pill health-${w.health_status.toLowerCase()}`} title={w.health_explanation}>
+                                    {w.health_status.replace(/_/g, ' ')}
+                                  </span>
+                                  <div className="cell-sub">{w.health_score !== null ? `${w.health_score}/100` : '—'}</div>
+                                </td>
+                                <td>
+                                  <span className={`cov-pill cov-${w.reporting_coverage.toLowerCase()}`}>
+                                    {w.reporting_coverage.replace(/_/g, ' ')}
+                                  </span>
+                                  <div className="cell-sub">
+                                    {w.is_under_reporting ? 'Under-reporting (<50%)' : `${w.observed_reports}/${w.expected_baseline} reps`}
+                                  </div>
+                                </td>
+                                <td>{w.total_candidates}</td>
+                                <td>{w.total_incidents}</td>
+                                <td>{w.high_priority_unresolved}</td>
+                                <td>{w.pending_inspections}</td>
+                                <td>{w.verified_waste_kg.toFixed(1)} kg</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+
+                  <section className="panel">
+                    <div className="panel-heading">
+                      <div>
+                        <h2>Field Team & Member Performance</h2>
+                        <p>Inspection workload (completed, pending, overdue inspections) is tracked separately from completed field activities in the contribution panel below.</p>
+                      </div>
+                    </div>
+                    <div className="table-scroll">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Team / Unit</th>
+                            <th>Wards</th>
+                            <th>Completed Inspections</th>
+                            <th>Pending Inspections</th>
+                            <th>Overdue Inspections</th>
+                            <th>Verified Waste</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {overview.team_performance.length === 0 ? (
+                            <tr><td colSpan={6} className="cell-sub">No team performance records for this organisation scope.</td></tr>
+                          ) : (
+                            overview.team_performance.map((t) => (
+                              <tr key={t.id}>
+                                <td><strong>{t.team_name}</strong><div className="cell-sub">{t.role}</div></td>
+                                <td>{t.assigned_wards.join(', ')}</td>
+                                <td>{t.completed_inspections}</td>
+                                <td>{t.pending_inspections}</td>
+                                <td>{t.overdue_inspections}</td>
+                                <td>{t.verified_waste_kg.toFixed(1)} kg</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
                 </div>
-              </div>
-              <div className="table-scroll">
-                <table className="data-table">
-                  <thead>
-                    <tr><th>Team / Unit</th><th>Wards</th><th>Completed</th><th>Backlog</th><th>Verified Waste</th></tr>
-                  </thead>
-                  <tbody>
-                    {teamPerformance.map((t) => (
-                      <tr key={t.id}>
-                        <td><strong>{t.teamName}</strong><div className="cell-sub">{t.role}</div></td>
-                        <td>{t.assignedWards.join(', ')}</td>
-                        <td>{t.completedInspections}</td>
-                        <td>{t.pendingInspections}</td>
-                        <td>{t.verifiedWasteKg.toFixed(1)} kg</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          </div>
 
-          <div className="dash-inline-filter">
-            <span className="cell-sub">Organisation contribution activity (aggregate)</span>
-            <select
-              value={contribType}
-              aria-label="Organisation contribution type"
-              onChange={(e) => setContribType(e.target.value as DashboardFilters['contributionType'])}
-            >
-              <option value="all">All contributions</option>
-              <option value="reporting">Reporting only</option>
-              <option value="field_work">Field-work only</option>
-            </select>
-          </div>
+                <OrganisationTruckPanel impact={overview.environmental_impact} />
 
-          <ContributionPanel
-            showTruck={false}
-            data={dashboard.contribution}
-            secondaryStats={dashboard.secondaryStats}
-            syntheticNotice={dashboard.syntheticNotice}
-            periodResetKey={`${mapFilters.period}:${mapFilters.wardCode}:${contribType}`}
-            periodSuffix={periodLabel(mapFilters.period)}
-            methodologyNote="Total Reported Cases deduplicates multiple reports sharing the same incidentId into one incident. Organisation contributions = reports submitted + completed field activities. Physical waste (kg) counts verified field-work only."
-          />
+                <div className="dash-inline-filter">
+                  <span className="cell-sub">Organisation contribution activity (aggregate)</span>
+                  <select
+                    value={contribType}
+                    aria-label="Organisation contribution type"
+                    onChange={(e) => setContribType(e.target.value as DashboardFilters['contributionType'])}
+                  >
+                    <option value="all">All contributions</option>
+                    <option value="reporting">Reporting only</option>
+                    <option value="field_work">Field-work only</option>
+                  </select>
+                </div>
+
+                <ContributionPanel
+                  showTruck={false}
+                  data={contributionData}
+                  secondaryStats={overview.secondary_stats}
+                  syntheticNotice={overview.synthetic_notice}
+                  periodResetKey={`${mapFilters.period}:${mapFilters.wardCode}:${contribType}`}
+                  periodSuffix={periodLabel(mapFilters.period)}
+                  methodologyNote="Total Reported Cases deduplicates reports sharing an incident ID; Total Detected Candidates counts distinct candidate IDs separately. Pending inspections strictly include PENDING, ASSIGNED, SCHEDULED, and IN_PROGRESS. Verified waste (kg) counts verified completed field activities only."
+                />
+              </>
+            )
+          )}
         </>
       ) : (
         <>
@@ -378,7 +505,33 @@ export default function OrganisationDashboardPage() {
                           {ROLE_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
                         </select>
                       </td>
-                      <td>{m.ward_ids.length ? m.ward_ids.join(', ') : 'All / Unassigned'}</td>
+                      <td>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          <select
+                            multiple
+                            aria-label={`Assign wards for ${m.full_name}`}
+                            value={editingMemberWards[m.id] ?? m.ward_ids}
+                            onChange={(e) => {
+                              const next = Array.from(e.target.selectedOptions, (o) => o.value)
+                              setEditingMemberWards((prev) => ({ ...prev, [m.id]: next }))
+                            }}
+                            style={{ minHeight: 54, fontSize: 11 }}
+                          >
+                            {wards.map((w) => (
+                              <option key={w.id} value={w.code}>{w.code} — {w.name}</option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            className="tbl-btn"
+                            onClick={() =>
+                              updateMember(m.id, { ward_ids: editingMemberWards[m.id] ?? m.ward_ids })
+                            }
+                          >
+                            Save wards
+                          </button>
+                        </div>
+                      </td>
                       <td><span className={`status-pill status-${m.status.toLowerCase()}`}>{m.status}</span></td>
                       <td className="table-actions">
                         <button type="button" className="tbl-btn" onClick={() => updateMember(m.id, { status: m.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' })}>

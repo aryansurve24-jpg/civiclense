@@ -11,6 +11,7 @@ from app.api.deps import (
     get_auth_context,
     get_client_ip,
     iso_or_none,
+    require_citizen,
     serialize_user_safe,
 )
 from app.core.config import settings
@@ -29,6 +30,7 @@ from app.db.mongo import get_mongo_db, new_id
 from app.schemas.auth import (
     AcceptInvitationRequest,
     CitizenRegisterRequest,
+    CitizenWardUpdateRequest,
     ForgotPasswordRequest,
     LoginRequest,
     ResetPasswordRequest,
@@ -172,6 +174,7 @@ def register_citizen(
         "primary_role": "CITIZEN",
         "status": "ACTIVE",
         "has_citizen_profile": True,
+        "ward_code": None,
         "terms_accepted_at": now,
         "privacy_accepted_at": now,
         "last_login_at": None,
@@ -813,4 +816,55 @@ def accept_invitation(
         "message": f"Invitation accepted for {org['name']}. Organisation status is {org['status']}; operational access awaits approval.",
         "organisation_status": org["status"],
         "redirect_to": "/login/organisation",
+    }
+
+
+@router.patch("/me/ward")
+def update_my_ward(
+    payload: CitizenWardUpdateRequest,
+    request: Request,
+    ctx: AuthContext = Depends(require_citizen),
+    db: Database = Depends(get_mongo_db),
+):
+    """
+    Persists a citizen's personal associated ward (`ward_code`) in MongoDB.
+    Validates strictly against the backend `wards` collection; rejects arbitrary codes.
+    Passing null clears the association.
+    """
+    next_code: str | None = payload.ward_code.strip().upper() if payload.ward_code else None
+    if next_code:
+        ward_doc = db["wards"].find_one({"code": next_code})
+        if ward_doc is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Unknown ward code '{next_code}'. Please select a supported ward.",
+            )
+
+    now = utc_now()
+    db["users"].update_one(
+        {"id": ctx.user["id"]},
+        {"$set": {"ward_code": next_code, "updated_at": now}},
+    )
+    updated_user = db["users"].find_one({"id": ctx.user["id"]})
+    assert updated_user is not None
+
+    record_audit(
+        db,
+        action="citizen.ward_updated",
+        target_type="user",
+        target_id=ctx.user["id"],
+        actor=updated_user,
+        details={"previous_ward_code": ctx.user.get("ward_code"), "new_ward_code": next_code},
+        ip_address=get_client_ip(request),
+    )
+
+    return {
+        "user": serialize_user_safe(
+            updated_user, db, active_org_id=ctx.session.get("active_organisation_id")
+        ),
+        "message": (
+            f"Associated ward updated to {next_code}."
+            if next_code
+            else "Associated ward cleared."
+        ),
     }

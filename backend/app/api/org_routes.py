@@ -21,6 +21,22 @@ from app.services.email import send_email
 router = APIRouter(prefix="/organisations/{organisation_id}", tags=["organisation"])
 
 
+def _validate_ward_codes(db: Database, ward_ids: list[str]) -> list[str]:
+    cleaned: list[str] = []
+    for raw in ward_ids:
+        code = raw.strip().upper()
+        if not code:
+            continue
+        if db["wards"].find_one({"code": code}) is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Unknown ward code '{code}'. Select supported wards only.",
+            )
+        if code not in cleaned:
+            cleaned.append(code)
+    return cleaned
+
+
 @router.get("/dashboard")
 def organisation_dashboard(
     organisation_id: str,
@@ -168,6 +184,7 @@ def invite_member(
         if existing_mem is not None:
             raise HTTPException(status_code=409, detail="This user is already a member of this organisation.")
 
+    validated_wards = _validate_ward_codes(db, payload.ward_ids)
     raw_token = generate_token(32)
     perms = payload.permissions or list(DEFAULT_PERMISSIONS_BY_ROLE[payload.member_role])
     now = utc_now()
@@ -184,7 +201,7 @@ def invite_member(
             "token_hash": hash_token(raw_token),
             "status": "ACTIVE",
             "target_org_approval_status": "ACTIVE",
-            "ward_ids": payload.ward_ids,
+            "ward_ids": validated_wards,
             "permissions": perms,
             "invited_by_user_id": ctx.user["id"],
             "accepted_by_user_id": None,
@@ -361,7 +378,7 @@ def update_member(
     if payload.permissions is not None:
         updates["permissions"] = payload.permissions
     if payload.ward_ids is not None:
-        updates["ward_ids"] = payload.ward_ids
+        updates["ward_ids"] = _validate_ward_codes(db, payload.ward_ids)
     if payload.status is not None:
         updates["status"] = payload.status
         if payload.status == "SUSPENDED":

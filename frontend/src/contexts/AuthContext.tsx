@@ -7,6 +7,7 @@ interface AuthContextValue {
   loading: boolean
   refreshSession: () => Promise<void>
   applySession: (resp: AuthSessionResponse) => void
+  updateUser: (nextUser: AuthUser) => void
   logout: () => Promise<void>
 }
 
@@ -42,6 +43,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setCsrfToken(resp.csrf_token || null)
   }, [])
 
+  const updateUser = useCallback((nextUser: AuthUser) => {
+    setUser(nextUser)
+  }, [])
+
   const logout = useCallback(async () => {
     try {
       await apiRequest('/api/auth/logout', { method: 'POST' })
@@ -53,7 +58,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   return (
-    <AuthContext.Provider value={{ user, loginPortal, loading, refreshSession, applySession, logout }}>
+    <AuthContext.Provider value={{ user, loginPortal, loading, refreshSession, applySession, updateUser, logout }}>
       {children}
     </AuthContext.Provider>
   )

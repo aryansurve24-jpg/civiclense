@@ -83,6 +83,7 @@ def serialize_user_safe(
         "primary_role": user["primary_role"],
         "status": user["status"],
         "has_citizen_profile": bool(user.get("has_citizen_profile", False)),
+        "ward_code": user.get("ward_code"),
         "active_organisation_id": active_org_id,
         "memberships": membership_items,
         "last_login_at": iso_or_none(user.get("last_login_at")),

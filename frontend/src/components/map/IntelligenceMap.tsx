@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { MapPin, Layers, X, AlertCircle, CheckCircle2, Clock } from 'lucide-react'
@@ -26,6 +26,11 @@ export interface IntelligenceMapProps {
   stateCityOptions?: Array<{ value: string; label: string }>
   organisationOptions?: Array<{ value: string; label: string }>
   height?: number
+  /** Externally controlled selected candidate/incident reference ID */
+  selectedRefId?: string | null
+  onSelectedRefChange?: (refId: string | null) => void
+  /** Ref attached to the outer map section for smooth scroll-into-view */
+  sectionRef?: RefObject<HTMLElement>
 }
 
 const PRIORITY_COLORS: Record<IncidentPriority, string> = {
@@ -67,6 +72,9 @@ export default function IntelligenceMap({
   stateCityOptions = [],
   organisationOptions = [],
   height = 460,
+  selectedRefId,
+  onSelectedRefChange,
+  sectionRef,
 }: IntelligenceMapProps) {
   const mapHostRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<L.Map | null>(null)
@@ -76,7 +84,43 @@ export default function IntelligenceMap({
   const [zoom, setZoom] = useState(12)
   const [showClusters, setShowClusters] = useState(true)
   const [showWards, setShowWards] = useState(true)
-  const [selectedIncident, setSelectedIncident] = useState<IncidentRecord | null>(null)
+  const [internalSelected, setInternalSelected] = useState<IncidentRecord | null>(null)
+
+  const handleSelectIncident = (inc: IncidentRecord | null) => {
+    setInternalSelected(inc)
+    if (onSelectedRefChange) {
+      onSelectedRefChange(inc ? inc.candidateId || inc.id : null)
+    }
+  }
+
+  // Resolve effective selected incident from either external ref ID or local click
+  const selectedIncident = useMemo(() => {
+    if (selectedRefId !== undefined) {
+      if (!selectedRefId) return null
+      return (
+        incidents.find((i) => i.candidateId === selectedRefId || i.id === selectedRefId) || null
+      )
+    }
+    return internalSelected
+  }, [selectedRefId, incidents, internalSelected])
+
+  // Clear local selection if active filters exclude it (controlled selection is cleared by parent)
+  useEffect(() => {
+    if (selectedRefId !== undefined) return
+    if (internalSelected && !incidents.some((i) => i.id === internalSelected.id)) {
+      setInternalSelected(null)
+    }
+  }, [incidents, selectedRefId, internalSelected])
+
+  // Smoothly focus and un-cluster when an external candidate/incident is selected
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !selectedIncident) return
+    const targetZoom = Math.max(map.getZoom(), 14)
+    map.setView([selectedIncident.lat, selectedIncident.lng], targetZoom, { animate: true })
+  }, [selectedIncident?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const hasScope = wards.length > 0 || incidents.length > 0
 
   // Compute live ward coverage status dynamically based on visible incidents & base coverage
   const wardMeta = useMemo(() => {
@@ -94,16 +138,9 @@ export default function IntelligenceMap({
     })
   }, [wards, incidents])
 
-  // Clear stale selection if filters exclude it
+  // Initialize Leaflet map once scope is available
   useEffect(() => {
-    if (selectedIncident && !incidents.some((i) => i.id === selectedIncident.id)) {
-      setSelectedIncident(null)
-    }
-  }, [incidents, selectedIncident])
-
-  // Initialize Leaflet map once
-  useEffect(() => {
-    if (!mapHostRef.current || mapRef.current) return
+    if (!hasScope || !mapHostRef.current || mapRef.current) return
     const map = L.map(mapHostRef.current, {
       center: [12.9716, 77.5946],
       zoom: 12,
@@ -129,7 +166,7 @@ export default function IntelligenceMap({
       wardLayerRef.current = null
       markerLayerRef.current = null
     }
-  }, [])
+  }, [hasScope])
 
   // Fit bounds smoothly whenever filtered wards/incidents change
   useEffect(() => {
@@ -148,7 +185,7 @@ export default function IntelligenceMap({
       const bounds = L.latLngBounds(pts)
       map.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 })
     }
-  }, [wards, filters.wardCode, filters.stateCity, filters.organisationId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [wards, incidents.length, filters.wardCode, filters.stateCity, filters.organisationId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Draw ward density / coverage polygons
   useEffect(() => {
@@ -208,7 +245,7 @@ export default function IntelligenceMap({
       buckets.forEach((group) => {
         if (group.length === 1) {
           const inc = group[0]
-          const marker = createIncidentMarker(inc, selectedIncident?.id === inc.id, setSelectedIncident)
+          const marker = createIncidentMarker(inc, selectedIncident?.id === inc.id, handleSelectIncident)
           marker.addTo(layer)
         } else {
           const avgLat = group.reduce((s, g) => s + g.lat, 0) / group.length
@@ -232,10 +269,10 @@ export default function IntelligenceMap({
       })
     } else {
       incidents.forEach((inc) => {
-        createIncidentMarker(inc, selectedIncident?.id === inc.id, setSelectedIncident).addTo(layer)
+        createIncidentMarker(inc, selectedIncident?.id === inc.id, handleSelectIncident).addTo(layer)
       })
     }
-  }, [incidents, showClusters, zoom, selectedIncident])
+  }, [incidents, showClusters, zoom, selectedIncident]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const resetView = () => {
     const map = mapRef.current
@@ -246,7 +283,7 @@ export default function IntelligenceMap({
   }
 
   return (
-    <section className="panel map-panel" aria-label={title}>
+    <section ref={sectionRef} className="panel map-panel" aria-label={title}>
       <div className="map-header">
         <div>
           <h2><MapPin size={16} /> {title}</h2>
@@ -373,12 +410,27 @@ export default function IntelligenceMap({
       </div>
 
       <div className={`map-workspace ${selectedIncident ? 'has-drawer' : ''}`}>
-        <div
-          ref={mapHostRef}
-          className="leaflet-host"
-          style={{ height: `${height}px` }}
-          aria-label="Interactive incident intelligence map"
-        />
+        {wards.length === 0 && incidents.length === 0 ? (
+          <div
+            className="ward-empty-box"
+            style={{ margin: 16, minHeight: Math.min(260, height) }}
+            role="status"
+          >
+            <div>
+              <strong>No geographical ward scope available</strong>
+              <p style={{ marginTop: 6 }}>
+                Assign supported wards or wait for operational records in this scope before viewing the map.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div
+            ref={mapHostRef}
+            className="leaflet-host"
+            style={{ height: `${height}px` }}
+            aria-label="Interactive incident intelligence map"
+          />
+        )}
 
         {selectedIncident && (
           <aside className="map-detail-drawer" aria-label="Selected incident details">
@@ -390,7 +442,7 @@ export default function IntelligenceMap({
                 <h3>{selectedIncident.title}</h3>
                 <small>{selectedIncident.id} · {selectedIncident.wardCode} · {selectedIncident.city}</small>
               </div>
-              <button type="button" className="icon-btn" onClick={() => setSelectedIncident(null)} aria-label="Close incident details">
+              <button type="button" className="icon-btn" onClick={() => handleSelectIncident(null)} aria-label="Close incident details">
                 <X size={16} />
               </button>
             </div>
@@ -398,7 +450,7 @@ export default function IntelligenceMap({
             <dl className="map-detail-grid">
               <div><dt>Category</dt><dd>{selectedIncident.category}</dd></div>
               <div><dt>Status</dt><dd>{STATUS_LABELS[selectedIncident.status]}</dd></div>
-              <div><dt>Priority score</dt><dd><strong>{selectedIncident.priorityScore.toFixed(2)}</strong></dd></div>
+              <div><dt>Priority score</dt><dd><strong>{Math.round(selectedIncident.priorityScore)} / 100</strong></dd></div>
               <div><dt>Confidence (separate)</dt><dd><strong>{selectedIncident.confidence}%</strong></dd></div>
               <div><dt>Merged reports</dt><dd>{selectedIncident.reportCount} raw submissions</dd></div>
               <div><dt>Freshness</dt><dd>{selectedIncident.dataFreshness}</dd></div>
@@ -463,7 +515,7 @@ function createIncidentMarker(
   })
   const marker = L.marker([inc.lat, inc.lng], { icon })
   marker.bindTooltip(
-    `<strong>${inc.id}: ${inc.title}</strong><br/>${inc.category} · ${inc.priority} (${inc.priorityScore.toFixed(2)}) · ${STATUS_LABELS[inc.status]}`
+    `<strong>${inc.id}: ${inc.title}</strong><br/>${inc.category} · ${inc.priority} (${Math.round(inc.priorityScore)}/100) · ${STATUS_LABELS[inc.status]}`
   )
   marker.on('click', () => onSelect(inc))
   return marker
