@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Activity, Building2, ClipboardList, FileText, Plus, ScrollText, Shield, Users } from 'lucide-react'
+import { Activity, BarChart3, Bot, Building2, ClipboardCheck, ClipboardList, FileText, Map as MapIcon, Plus, Route as RouteIcon, ScrollText, Shield, Users } from 'lucide-react'
 import {
   Bar,
   BarChart,
@@ -18,6 +18,11 @@ import KpiCardRow from '../components/dashboard/KpiCardRow'
 import IssueDistributionChart from '../components/dashboard/IssueDistributionChart'
 import RankedPriorityLocations from '../components/dashboard/RankedPriorityLocations'
 import IntelligenceMap from '../components/map/IntelligenceMap'
+import WardIntelligenceMapView from '../components/map/WardIntelligenceMapView'
+import AiIntelligenceView from '../components/intelligence/AiIntelligenceView'
+import InspectionManagementView from '../components/inspections/InspectionManagementView'
+import EquityAnalyticsView from '../components/analytics/EquityAnalyticsView'
+import RoutePlannerView from '../components/routes/RoutePlannerView'
 import AiReviewPlaceholder from '../components/dashboard/AiReviewPlaceholder'
 import { useAuth } from '../contexts/AuthContext'
 import { ApiError, apiRequest } from '../services/api'
@@ -184,7 +189,7 @@ export default function AdminDashboardPage() {
   }, [])
 
   useEffect(() => {
-    if (nav !== 'overview') refreshAll()
+    if (!['overview', 'map', 'intelligence', 'inspections', 'analytics', 'routes'].includes(nav)) refreshAll()
   }, [nav, refreshAll])
 
   const approveApp = async (id: string) => {
@@ -282,6 +287,11 @@ export default function AdminDashboardPage() {
       breadcrumb="Platform Admin"
       navItems={[
         { id: 'overview', label: 'Platform Intelligence', icon: Activity },
+        { id: 'map', label: 'Ward Intelligence Map', icon: MapIcon },
+        { id: 'intelligence', label: 'AI Intelligence Centre', icon: Bot },
+        { id: 'inspections', label: 'Inspection Management', icon: ClipboardCheck },
+        { id: 'analytics', label: 'Equity & Performance', icon: BarChart3 },
+        { id: 'routes', label: 'Route Planner (Opt)', icon: RouteIcon },
         { id: 'applications', label: 'Approval Queue', icon: ClipboardList },
         { id: 'organisations', label: 'Organisations', icon: Building2 },
         { id: 'users', label: 'User Accounts', icon: Users },
@@ -310,6 +320,12 @@ export default function AdminDashboardPage() {
           {message.devLink && <div className="auth-help">Dev preview link: <a href={message.devLink}>{message.devLink}</a></div>}
         </div>
       )}
+
+      {nav === 'map' && <WardIntelligenceMapView mode="PLATFORM_ADMIN" />}
+      {nav === 'intelligence' && <AiIntelligenceView mode="PLATFORM_ADMIN" />}
+      {nav === 'inspections' && <InspectionManagementView mode="PLATFORM_ADMIN" />}
+      {nav === 'analytics' && <EquityAnalyticsView mode="PLATFORM_ADMIN" />}
+      {nav === 'routes' && <RoutePlannerView mode="PLATFORM_ADMIN" onOpenInspections={() => setNav('inspections')} />}
 
       {nav === 'overview' && (
         <>

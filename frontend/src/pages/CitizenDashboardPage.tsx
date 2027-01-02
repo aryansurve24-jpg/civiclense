@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Activity, Building2, MapPin, ShieldCheck, UserCheck } from 'lucide-react'
+import { Activity, Building2, FilePlus2, Map as MapIcon, MapPin, Scale, ShieldCheck, Sparkles, UserCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import AuthenticatedShell from '../components/auth/AuthenticatedShell'
+import CitizenCleanupView from '../components/citizen/CitizenCleanupView'
+import CitizenInsightsView from '../components/citizen/CitizenInsightsView'
+import CitizenReportView from '../components/citizen/CitizenReportView'
 import DashboardFilterBar from '../components/dashboard/DashboardFilterBar'
 import ContributionPanel from '../components/dashboard/ContributionPanel'
 import IssueDistributionChart from '../components/dashboard/IssueDistributionChart'
+import CitizenWardMap from '../components/map/CitizenWardMap'
 import { useAuth } from '../contexts/AuthContext'
 import { ApiError } from '../services/api'
+import {
+  fetchCitizenWorkspace,
+  type CitizenWorkspaceResponse,
+} from '../services/citizenActionApi'
 import {
   fetchCitizenOverview,
   fetchSupportedWards,
@@ -35,6 +43,9 @@ export default function CitizenDashboardPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  const [workspace, setWorkspace] = useState<CitizenWorkspaceResponse | null>(null)
+  const [loadingWorkspace, setLoadingWorkspace] = useState(false)
+
   const [wards, setWards] = useState<SupportedWard[]>([])
   const [selectedWard, setSelectedWard] = useState<string>(user?.ward_code || '')
   const [savingWard, setSavingWard] = useState(false)
@@ -60,9 +71,26 @@ export default function CitizenDashboardPage() {
     }
   }, [filters.period, filters.contributionType])
 
+  const loadWorkspace = useCallback(async () => {
+    setLoadingWorkspace(true)
+    setError(null)
+    try {
+      const resp = await fetchCitizenWorkspace()
+      setWorkspace(resp)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to load citizen civic workspace.')
+    } finally {
+      setLoadingWorkspace(false)
+    }
+  }, [])
+
   useEffect(() => {
-    if (nav === 'overview') loadOverview()
+    if (nav === 'overview' || nav === 'map' || nav === 'insights') loadOverview()
   }, [nav, loadOverview, user?.ward_code])
+
+  useEffect(() => {
+    if (nav === 'report' || nav === 'cleanup') loadWorkspace()
+  }, [nav, loadWorkspace, user?.ward_code])
 
   useEffect(() => {
     if (nav === 'account') {
@@ -103,6 +131,10 @@ export default function CitizenDashboardPage() {
       breadcrumb="Citizen Dashboard"
       navItems={[
         { id: 'overview', label: 'Overview Dashboard', icon: Activity },
+        { id: 'map', label: 'My Ward Map', icon: MapIcon },
+        { id: 'report', label: 'Report an Issue', icon: FilePlus2 },
+        { id: 'cleanup', label: 'Cleanup & Field Log', icon: Sparkles },
+        { id: 'insights', label: 'Ward Insights', icon: Scale },
         { id: 'account', label: 'Account Details', icon: UserCheck },
       ]}
       activeNav={nav}
@@ -110,9 +142,9 @@ export default function CitizenDashboardPage() {
     >
       <div className="page-heading">
         <div>
-          <div className="eyebrow">PERSONAL CIVIC CONTRIBUTION · SYNTHETIC OPERATIONAL DATA</div>
+          <div className="eyebrow">PERSONAL CIVIC ACTION · SYNTHETIC OPERATIONAL DATA</div>
           <h1>Good day, {user?.full_name}.</h1>
-          <p>Personal verified environmental impact and read-only aggregate overview for your associated ward.</p>
+          <p>Report civic issues, join neighbourhood cleanups, track verified impact, and explore your ward safely.</p>
         </div>
         {activeOrg && (
           <Link to="/dashboard/organisation" className="auth-btn-secondary">
@@ -121,7 +153,73 @@ export default function CitizenDashboardPage() {
         )}
       </div>
 
-      {nav === 'overview' ? (
+      {nav === 'map' ? (
+        <section className="panel" aria-label="Dedicated citizen ward map">
+          <div className="panel-heading">
+            <div>
+              <h2>
+                <MapPin size={16} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
+                My Ward Map (Privacy-safe Aggregate View)
+              </h2>
+              <p>
+                {wardAgg
+                  ? `${wardAgg.ward_code} — ${wardAgg.ward_name}, ${wardAgg.city} · Health: ${wardAgg.health_status.replace(/_/g, ' ')} · Coverage: ${wardAgg.reporting_coverage.replace(/_/g, ' ')}`
+                  : 'Associate your personal ward in Account Details to explore your neighbourhood map.'}
+              </p>
+            </div>
+            <div className="m4-actions" style={{ marginTop: 0 }}>
+              <button type="button" className="auth-btn-primary" onClick={() => setNav('report')}>
+                Report an issue
+              </button>
+              <button type="button" className="auth-btn-secondary" onClick={() => setNav('cleanup')}>
+                Join a cleanup
+              </button>
+            </div>
+          </div>
+
+          {!wardAgg ? (
+            <div className="ward-empty-box">
+              <p>{overview?.ward_empty_message || 'No ward is currently associated with your account.'}</p>
+              <button type="button" className="auth-btn-primary" onClick={() => setNav('account')}>
+                Select your ward in Account Details
+              </button>
+            </div>
+          ) : (
+            <CitizenWardMap period={filters.period} wardCode={wardAgg.ward_code} height={420} />
+          )}
+        </section>
+      ) : nav === 'report' ? (
+        <>
+          {error && <div className="auth-alert auth-alert-error" role="alert">{error}</div>}
+          <CitizenReportView
+            workspace={workspace}
+            loading={loadingWorkspace}
+            onRefresh={loadWorkspace}
+            onGoToAccount={() => setNav('account')}
+          />
+        </>
+      ) : nav === 'cleanup' ? (
+        <>
+          {error && <div className="auth-alert auth-alert-error" role="alert">{error}</div>}
+          <CitizenCleanupView
+            workspace={workspace}
+            loading={loadingWorkspace}
+            onRefresh={loadWorkspace}
+            onGoToAccount={() => setNav('account')}
+          />
+        </>
+      ) : nav === 'insights' ? (
+        <>
+          {error && <div className="auth-alert auth-alert-error" role="alert">{error}</div>}
+          <CitizenInsightsView
+            overview={overview}
+            loading={loading}
+            onGoToReport={() => setNav('report')}
+            onGoToCleanup={() => setNav('cleanup')}
+            onGoToAccount={() => setNav('account')}
+          />
+        </>
+      ) : nav === 'overview' ? (
         <>
           <DashboardFilterBar
             filters={filters}
@@ -223,6 +321,8 @@ export default function CitizenDashboardPage() {
                           title="Issue distribution in your ward (aggregate only)"
                         />
                       </div>
+
+                      <CitizenWardMap period={filters.period} wardCode={wardAgg.ward_code} />
 
                       <p className="cell-sub" style={{ marginTop: 10 }}>
                         {wardAgg.health_explanation} This read-only view omits individual reports, evidence details,

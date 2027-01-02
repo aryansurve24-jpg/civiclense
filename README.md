@@ -37,11 +37,11 @@ Modules 6 and 7 are optional. Build and validate Modules 1–5 before implementi
 
 ## Tech stack
 
-- Frontend: React, Vite, TypeScript, Tailwind CSS (add/configure if desired), React Router, Recharts, Leaflet.
-- Backend: Python, FastAPI, Pydantic.
-- Spatial/data: Pandas, GeoPandas, Shapely; SQLite initially, PostGIS when needed.
-- ML: scikit-learn.
-- Optional route optimisation: Google OR-Tools.
+- **Frontend:** React, Vite, TypeScript, React Router, Recharts, Leaflet, Three.js / React Three Fiber (`GarbageTruck3D.tsx` with optimized GLB assets).
+- **Backend:** Python, FastAPI, Pydantic, PyMongo (MongoDB Atlas for auth, onboarding, members, wards, and audit logs), Argon2id, HttpOnly cookies + double-submit CSRF.
+- **Local ML (no API key required):** `scikit-learn`, `numpy`, `pandas`, `joblib` — L2-regularised `StandardScaler + LogisticRegression` pipelines for Model A `P(issue | evidence)` and Model B `P(report | issue, area context)` (trained locally via `python -m app.ml.train`).
+- **Route planning (Module 6, optional):** Pure-Python Haversine urgency-first nearest-neighbor + 2-opt refinement (no external maps/routing API key required).
+- **Multilingual draft intake (Module 7, optional):** Browser-native Web Speech API (`en-IN`, `hi-IN`, `mr-IN`) with graceful text fallback + local EN/HI/MR rule-based draft extractor (no external LLM/STT API key required).
 
 Keep the stack lean. Do not add a dependency unless it supports a defined requirement.
 
@@ -51,13 +51,11 @@ Keep the stack lean. Do not add a dependency unless it supports a defined requir
 
 ```bash
 cd backend
-python -m venv .venv
-# Windows PowerShell:
-.venv\Scripts\Activate.ps1
-# macOS/Linux:
-# source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+# Train local Model A & Model B scikit-learn artifacts (zero API key required):
+python -m app.ml.train
+# Start API server:
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 API docs: http://127.0.0.1:8000/docs
@@ -69,16 +67,32 @@ Open a second terminal:
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev -- --port 5173 --strictPort
 ```
 
-Vite normally serves the app at http://localhost:5173.
+Vite serves the app at http://localhost:5173.
 
-The starter UI uses synthetic demo data. The backend is available separately at port 8000. Configure `VITE_API_BASE_URL=http://127.0.0.1:8000` in `frontend/.env` when connecting the UI.
+## Verification
+
+```bash
+cd backend
+python -m pytest -v
+
+cd ../frontend
+npx tsc --noEmit
+npm run build
+```
 
 ## Environment setup
 
-Copy `backend/.env.example` to `backend/.env`. Never commit real API keys or credentials. The initial prototype does not require an AI API key.
+Copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `frontend/.env`. Never commit real API keys or MongoDB credentials. **No external AI/LLM API key is required** for the local `scikit-learn` ML pipeline, route planner, or Module 7 EN/HI/MR draft extractor.
+
+## Current status & honest disclosures
+
+- **MongoDB Atlas** persists authentication, organisation onboarding, member management, audit logs, supported wards, and citizen `ward_code`.
+- **Synthetic demo operational data:** Operational overview metrics, Module 2 map layers, Module 3 ML training data, Module 5 ground-truth benchmark, Module 6 route plans (in-memory), and Citizen Action Workspace submissions/RSVPs/cleanups (in-memory session store) use synthetic demonstration data — clearly labelled in the UI.
+- **Citizen Dashboard (6 sections):** `Overview Dashboard` (3D truck + heatmap + aggregate ward overview), `My Ward Map` (privacy-safe aggregate zones), `Report an Issue` (Module 7 EN/HI/MR voice-draft intake with confirmation gate), `Cleanup & Field Log` (volunteer drives + `PENDING_VERIFICATION` logging), `Ward Insights`, and `Account Details`.
+- **Held-out ML metrics:** Reported inside the AI Intelligence Centre ML Model Card (`backend/app/ml/artifacts/model_metadata.json`) reflect synthetic held-out splits only — **not** validated real-world municipal accuracy.
 
 ## Data and safety principles
 

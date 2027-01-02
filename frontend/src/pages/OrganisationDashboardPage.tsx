@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Activity, MailPlus, RefreshCw, ShieldAlert, Trash2, Users } from 'lucide-react'
+import { Activity, BarChart3, Bot, ClipboardCheck, MailPlus, Map as MapIcon, RefreshCw, Route as RouteIcon, ShieldAlert, Trash2, Users } from 'lucide-react'
 import AuthenticatedShell from '../components/auth/AuthenticatedShell'
 import KpiCardRow from '../components/dashboard/KpiCardRow'
 import ContributionPanel from '../components/dashboard/ContributionPanel'
@@ -7,6 +7,11 @@ import IssueDistributionChart from '../components/dashboard/IssueDistributionCha
 import RankedPriorityLocations from '../components/dashboard/RankedPriorityLocations'
 import OrganisationTruckPanel from '../components/dashboard/OrganisationTruckPanel'
 import IntelligenceMap from '../components/map/IntelligenceMap'
+import WardIntelligenceMapView from '../components/map/WardIntelligenceMapView'
+import AiIntelligenceView from '../components/intelligence/AiIntelligenceView'
+import InspectionManagementView from '../components/inspections/InspectionManagementView'
+import EquityAnalyticsView from '../components/analytics/EquityAnalyticsView'
+import RoutePlannerView from '../components/routes/RoutePlannerView'
 import { useAuth } from '../contexts/AuthContext'
 import { ApiError, apiRequest } from '../services/api'
 import {
@@ -243,6 +248,11 @@ export default function OrganisationDashboardPage() {
 
   const navItems = [
     { id: 'overview', label: 'Overview Dashboard', icon: Activity },
+    { id: 'map', label: 'Ward Intelligence Map', icon: MapIcon },
+    { id: 'intelligence', label: 'AI Intelligence Centre', icon: Bot },
+    { id: 'inspections', label: 'Inspection Management', icon: ClipboardCheck },
+    { id: 'analytics', label: 'Equity & Performance', icon: BarChart3 },
+    { id: 'routes', label: 'Route Planner (Opt)', icon: RouteIcon },
     ...(isOrgAdmin ? [{ id: 'members', label: 'Member Management', icon: Users }] : []),
   ]
 
@@ -273,7 +283,33 @@ export default function OrganisationDashboardPage() {
         </div>
       )}
 
-      {nav === 'overview' ? (
+      {nav === 'routes' ? (
+        <RoutePlannerView
+          mode="ORGANISATION"
+          organisationId={orgId}
+          onOpenInspections={() => setNav('inspections')}
+        />
+      ) : nav === 'analytics' ? (
+        <EquityAnalyticsView mode="ORGANISATION" organisationId={orgId} />
+      ) : nav === 'inspections' ? (
+        <InspectionManagementView
+          mode="ORGANISATION"
+          organisationId={orgId}
+          onOpenMembers={isOrgAdmin ? () => setNav('members') : undefined}
+        />
+      ) : nav === 'intelligence' ? (
+        <AiIntelligenceView
+          mode="ORGANISATION"
+          organisationId={orgId}
+          onOpenMembers={isOrgAdmin ? () => setNav('members') : undefined}
+        />
+      ) : nav === 'map' ? (
+        <WardIntelligenceMapView
+          mode="ORGANISATION"
+          organisationId={orgId}
+          onOpenMembers={isOrgAdmin ? () => setNav('members') : undefined}
+        />
+      ) : nav === 'overview' ? (
         <>
           {overviewError && <div className="auth-alert auth-alert-error" role="alert">{overviewError}</div>}
 

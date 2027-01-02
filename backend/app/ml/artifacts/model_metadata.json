@@ -1,0 +1,154 @@
+{
+  "pipeline_version": "sc4-logreg-v1",
+  "algorithm": "scikit-learn StandardScaler + LogisticRegression (L2)",
+  "api_key_required": false,
+  "trained_at": "2027-01-02T07:51:21.476461+00:00",
+  "random_seed": 20270102,
+  "dataset_type": "synthetic_demonstration",
+  "dataset_notice": "Trained locally on reproducible synthetic demonstration data (no API key required). Metrics reflect held-out synthetic splits only \u2014 NOT validated real-world municipal accuracy.",
+  "model_a": {
+    "name": "Model A \u2014 Issue Likelihood P(issue | evidence)",
+    "train_samples": 1200,
+    "test_samples": 400,
+    "features": [
+      "priority_signal_norm",
+      "freshness_decay",
+      "observation_coverage_ratio",
+      "has_linked_report",
+      "linked_report_count_log",
+      "cat_drainage",
+      "cat_waste",
+      "cat_roads",
+      "cat_streetlights"
+    ],
+    "metrics": {
+      "roc_auc": 0.926,
+      "brier_score": 0.1001,
+      "log_loss": 0.3243,
+      "ece_10_bin": 0.0289,
+      "accuracy_at_0_5": 0.8675,
+      "positive_rate_test": 0.635,
+      "intercept": 1.2462,
+      "feature_weights": [
+        {
+          "feature": "has_linked_report",
+          "label": "Presence of citizen report",
+          "standardized_coef": 2.1456
+        },
+        {
+          "feature": "priority_signal_norm",
+          "label": "Detection / triage signal strength",
+          "standardized_coef": 0.6299
+        },
+        {
+          "feature": "freshness_decay",
+          "label": "Evidence recency (newer = higher)",
+          "standardized_coef": 0.4041
+        },
+        {
+          "feature": "cat_drainage",
+          "label": "Category: Drainage",
+          "standardized_coef": 0.3244
+        },
+        {
+          "feature": "cat_streetlights",
+          "label": "Category: Streetlights",
+          "standardized_coef": -0.3172
+        },
+        {
+          "feature": "observation_coverage_ratio",
+          "label": "Ward observation coverage",
+          "standardized_coef": 0.0716
+        },
+        {
+          "feature": "cat_waste",
+          "label": "Category: Waste & sanitation",
+          "standardized_coef": -0.0513
+        },
+        {
+          "feature": "linked_report_count_log",
+          "label": "Volume of linked reports (log)",
+          "standardized_coef": -0.0509
+        },
+        {
+          "feature": "cat_roads",
+          "label": "Category: Roads & walkability",
+          "standardized_coef": -0.0219
+        }
+      ]
+    }
+  },
+  "model_b": {
+    "name": "Model B \u2014 Reporting Propensity P(report | issue, area context)",
+    "train_samples": 762,
+    "test_samples": 255,
+    "conditioned_on": "y_issue == 1 (no site report-count leakage, zero resident PII)",
+    "features": [
+      "ward_report_ratio_norm",
+      "observation_coverage_ratio",
+      "severity_norm",
+      "visibility_proxy",
+      "exposure_days_norm",
+      "cat_drainage",
+      "cat_waste",
+      "cat_roads",
+      "cat_streetlights"
+    ],
+    "metrics": {
+      "roc_auc": 0.7383,
+      "brier_score": 0.1445,
+      "log_loss": 0.4474,
+      "ece_10_bin": 0.0607,
+      "accuracy_at_0_5": 0.8078,
+      "positive_rate_test": 0.7961,
+      "intercept": 1.7303,
+      "feature_weights": [
+        {
+          "feature": "ward_report_ratio_norm",
+          "label": "Ward baseline reporting activity",
+          "standardized_coef": 0.8231
+        },
+        {
+          "feature": "visibility_proxy",
+          "label": "Structural street visibility proxy",
+          "standardized_coef": 0.6619
+        },
+        {
+          "feature": "exposure_days_norm",
+          "label": "Days exposed before observation",
+          "standardized_coef": 0.1999
+        },
+        {
+          "feature": "severity_norm",
+          "label": "Issue severity (policy scale)",
+          "standardized_coef": 0.163
+        },
+        {
+          "feature": "observation_coverage_ratio",
+          "label": "Ward channel / audit coverage",
+          "standardized_coef": 0.1215
+        },
+        {
+          "feature": "cat_drainage",
+          "label": "Category: Drainage",
+          "standardized_coef": -0.1144
+        },
+        {
+          "feature": "cat_waste",
+          "label": "Category: Waste & sanitation",
+          "standardized_coef": 0.061
+        },
+        {
+          "feature": "cat_streetlights",
+          "label": "Category: Streetlights",
+          "standardized_coef": 0.0535
+        },
+        {
+          "feature": "cat_roads",
+          "label": "Category: Roads & walkability",
+          "standardized_coef": 0.0134
+        }
+      ]
+    }
+  }
+}

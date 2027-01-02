@@ -399,4 +399,152 @@
 .rank-num{color:#216E39;font-variant-numeric:tabular-nums}
 .num-col{font-variant-numeric:tabular-nums;color:#1C2B22}
 
+/* Module 2 — Ward Intelligence Map */
+.cl-cand-wrap{background:transparent;border:0}
+.cl-cand-sq{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;color:#FFFFFF;font-size:11px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,.32)}
+.leg-sq{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:middle;margin-right:3px}
+.m2-disclaimer-bar{display:flex;align-items:center;gap:8px;padding:7px 20px;background:#FAF5EB;border-top:1px solid #E5E8EC;border-bottom:1px solid #E5E8EC;font-size:11px;color:#6E4B13}
+.m2-score-strip{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.m2-score-strip div{background:#F6F8FA;border:1px solid #D0D7DE;border-radius:6px;padding:8px 10px;text-align:center}
+.m2-score-strip small{display:block;font-size:8.5px;font-weight:700;letter-spacing:.4px;color:#656D76}
+.m2-score-strip strong{display:block;font-size:18px;color:#216E39;font-variant-numeric:tabular-nums;margin-top:2px}
+.m2-score-strip span{display:block;font-size:9px;color:#57606A;text-transform:uppercase;font-weight:600}
+.m2-signals-list{margin:10px 0;display:flex;flex-direction:column;gap:6px}
+.m2-signals-list > strong{font-size:11px;color:#1C2B22}
+.m2-signal-item{background:#FFFFFF;border:1px solid #E5E8EC;border-radius:6px;padding:7px 9px;font-size:11px;color:#4B5850}
+.m2-signal-item b{color:#1C2B22}
+.m2-signal-item span{color:#656D76;font-size:10px}
+.m2-signal-item p{margin:3px 0 0;line-height:1.35}
+
+/* Module 3 — AI Intelligence Centre */
+.m3-notice-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#F6F8FA;border:1px solid #D0D7DE;border-radius:6px;font-size:11.5px;color:#3E4C43;margin-bottom:12px}
+.m3-explorer-box{background:#FAFBFB;border:1px solid #D0D7DE;border-radius:8px;padding:12px 14px;margin-bottom:14px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(240px,1fr);gap:16px;align-items:center}
+.m3-explorer-controls{display:flex;flex-direction:column;gap:8px}
+.m3-explorer-controls label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:#4E5D53}
+.m3-explorer-controls input[type="range"]{accent-color:#216E39}
+.m3-explorer-out{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#FFFFFF;border:1px solid #E5E8EC;border-radius:6px;padding:10px}
+.m3-explorer-out small{display:block;font-size:8.5px;font-weight:700;color:#656D76;letter-spacing:.4px}
+.m3-explorer-out strong{display:block;font-size:20px;color:#216E39;font-variant-numeric:tabular-nums}
+.m3-explorer-out > span{grid-column:1 / -1;font-size:10px;color:#656D76;line-height:1.35}
+.m3-summary-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.m3-summary-grid div{background:#FAFBFB;border:1px solid #E5E8EC;border-radius:6px;padding:8px 10px}
+.m3-summary-grid small{display:block;font-size:8.5px;font-weight:700;color:#656D76;letter-spacing:.4px}
+.m3-summary-grid strong{display:block;font-size:18px;color:#1C2B22;font-variant-numeric:tabular-nums;margin-top:2px}
+.m3-violet{color:#6E3EC9 !important}
+.m3-amber{color:#B54708 !important}
+.m3-check-item{justify-content:flex-end}
+.m3-workspace{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,0.95fr);gap:14px;margin-top:12px;align-items:start}
+.m3-detail-panel{background:#FAFBFB;border:1px solid #D0D7DE;border-radius:8px;padding:14px}
+.m3-detail-head h3{margin:6px 0 2px;font:700 15px Manrope;color:#1C2B22}
+.m3-detail-head small{font-size:11px;color:#656D76}
+.m3-flag-pill{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#FEF3C7;color:#92400E;white-space:nowrap}
+.m3-factor-bars{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.m3-factor-bars label{display:flex;justify-content:space-between;font-size:11px;color:#4E5D53;margin-bottom:2px}
+.m3-bar-track{height:7px;background:#E5E8EC;border-radius:999px;overflow:hidden}
+.m3-bar-fill{height:100%;border-radius:999px}
+.m3-bar-fill.blue{background:#2563EB}
+.m3-bar-fill.green{background:#216E39}
+.m3-bar-fill.amber{background:#D97706}
+.m3-bar-fill.dark{background:#1C2B22}
+.m3-model-card{background:#FAFBFB;border:1px solid #D0D7DE;border-radius:8px;padding:12px 14px;margin-bottom:14px}
+.m3-model-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.m3-model-box{background:#FFFFFF;border:1px solid #E5E8EC;border-radius:6px;padding:10px 12px}
+.m3-model-box small{display:block;font-size:10.5px;font-weight:700;color:#1C2B22;margin-bottom:6px}
+.m3-metric-row{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:#4E5D53;margin-bottom:5px;font-variant-numeric:tabular-nums}
+.m3-metric-row strong{color:#216E39}
+.m3-contrib-box{background:#FFFFFF;border:1px solid #E5E8EC;border-radius:6px;padding:9px 11px;margin:10px 0}
+.m3-contrib-title{display:block;font-size:10px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;color:#656D76;margin-bottom:7px}
+.m3-contrib-cols{display:grid;grid-template-columns:1fr;gap:8px}
+.m3-contrib-cols b{display:block;font-size:11px;color:#1C2B22;margin-bottom:3px}
+.m3-contrib-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:#4E5D53;padding:2px 0;border-bottom:1px dashed #EEF1F4}
+.m3-contrib-row:last-child{border-bottom:0}
+.m3-contrib-row code{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.m3-contrib-row code.pos{color:#1F6F3B}
+.m3-contrib-row code.neg{color:#B42318}
+.m3-disclaimer-foot{font-size:10px;color:#656D76;border-top:1px solid #E5E8EC;padding-top:8px;margin-top:8px;line-height:1.4}
+@media(max-width:1100px){
+  .m3-workspace,.m3-explorer-box,.m3-model-grid{grid-template-columns:1fr}
+  .m3-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:640px){
+  .m3-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Module 4 — Inspection Management */
+.m4-appr-pill{display:inline-block;font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:999px;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap}
+.m4-appr-draft{background:#EEF1F4;color:#57606A}
+.m4-appr-pending_approval{background:#FEF3C7;color:#92400E}
+.m4-appr-approved{background:#E8F6EC;color:#1F6F3B}
+.m4-form{display:flex;flex-direction:column;gap:9px;margin:10px 0}
+.m4-form label{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:600;color:#4E5D53}
+.m4-form input,.m4-form select,.m4-form textarea{border:1px solid #D0D7DE;border-radius:6px;padding:6px 9px;font-size:12px;background:#FFFFFF;color:#24292F;font-family:inherit}
+.m4-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.m4-history{border-top:1px solid #E5E8EC;padding-top:10px;margin-top:10px}
+.m4-history > strong{display:block;font-size:11px;color:#1C2B22;margin-bottom:6px}
+.m4-history ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto}
+.m4-history li{background:#FFFFFF;border:1px solid #E5E8EC;border-radius:6px;padding:7px 9px;font-size:11px}
+.m4-history li small{display:block;color:#656D76;font-size:10px;margin-top:2px}
+.m4-history li p{margin:3px 0 0;color:#3E4C43;line-height:1.35}
+
+/* Module 5 — Equity & Performance Analytics */
+.m5-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.m5-kpi-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.m5-kpi{background:#FAFBFB;border:1px solid #E5E8EC;border-radius:8px;padding:11px 12px}
+.m5-kpi.highlight{background:#E8F6EC;border-color:#B7E0C2}
+.m5-kpi small{display:block;font-size:8.5px;font-weight:700;letter-spacing:.4px;color:#656D76}
+.m5-kpi strong{display:block;font-size:20px;color:#1C2B22;margin-top:3px;font-variant-numeric:tabular-nums}
+.m5-kpi.highlight strong{color:#1F6F3B}
+.m5-kpi span{display:block;font-size:10px;color:#57606A;margin-top:2px}
+.m5-truth{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px}
+.m5-truth.true{background:#E8F6EC;color:#1F6F3B}
+.m5-truth.false{background:#FEE4E2;color:#B42318}
+.m5-only-cl{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#E8F6EC;color:#1F6F3B}
+.m5-only-base{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#EEF1F4;color:#57606A}
+@media(max-width:1100px){.m5-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.m5-kpi-grid{grid-template-columns:1fr}}
+
+/* Privacy-safe Citizen Ward Map */
+.cit-map-wrap{margin-top:14px;padding-top:12px;border-top:1px solid #E5E8EC}
+.cit-map-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:12px;color:#1C2B22}
+.cit-map-legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:11px;color:#57606A}
+.cit-map-cell-info{margin-top:8px;background:#F6F8FA;border:1px solid #D0D7DE;border-radius:6px;padding:7px 10px;font-size:11.5px;color:#24292F}
+
+/* Module 6 — Route Planner (Optional) */
+.m6-controls-grid{display:grid;grid-template-columns:1.5fr repeat(4,minmax(120px,1fr));gap:10px;align-items:end}
+.m6-controls-grid input,.m6-controls-grid select{border:1px solid #D0D7DE;border-radius:6px;padding:6px 8px;font-size:12px;background:#FFFFFF;color:#24292F}
+.cl-route-pin-wrap{background:transparent;border:0}
+.cl-route-pin{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#FFFFFF;font-size:11px;font-weight:800;border:2px solid #FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+@media(max-width:1100px){.m6-controls-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.m6-controls-grid{grid-template-columns:1fr}}
+
+/* Citizen Civic Action Workspace */
+.cit-action-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,0.95fr);gap:14px;align-items:start}
+.cit-form-2col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cit-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:460px;overflow-y:auto}
+.cit-list-item{background:#FAFBFB;border:1px solid #E5E8EC;border-radius:8px;padding:10px 12px}
+.cit-list-item p{margin:6px 0 0;font-size:12px;color:#3E4C43;line-height:1.45}
+.cit-list-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.cit-mission-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cit-mission-card{background:#FAFBFB;border:1px solid #D0D7DE;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.cit-mission-card.joined{background:#F0FAF3;border-color:#9AD1A9}
+.cit-mission-card h3{margin:2px 0;font:700 14px Manrope;color:#1C2B22}
+.cit-mission-foot{margin-top:auto;padding-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.cit-explain-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:1100px){
+  .cit-action-grid,.cit-mission-grid,.cit-explain-grid{grid-template-columns:1fr}
+}
+@media(max-width:640px){
+  .cit-form-2col{grid-template-columns:1fr}
+}
+
+/* Module 7 — Multilingual Voice-Draft Intake */
+.m7-lang-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.m7-voice-box{background:#F0FAF3;border:1px solid #B7E0C2;border-radius:8px;padding:11px 12px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px}
+.m7-voice-box textarea{width:100%;border:1px solid #B7E0C2;border-radius:6px;padding:7px 9px;font-size:12px;font-family:inherit;background:#FFFFFF;color:#24292F;box-sizing:border-box}
+.m7-rec-active{border-color:#B42318 !important;color:#B42318 !important}
+.m7-confirm-check{display:flex !important;flex-direction:row !important;align-items:flex-start;gap:8px;background:#FAFBFB;border:1px solid #D0D7DE;border-radius:6px;padding:9px 10px;font-weight:500 !important;cursor:pointer}
+.m7-confirm-check input[type="checkbox"]{margin-top:2px;accent-color:#216E39}
+.m7-inclusivity-notes{margin-top:12px;padding-top:10px;border-top:1px solid #E5E8EC;font-size:11px;color:#4E5D53;display:flex;flex-direction:column;gap:5px;line-height:1.45}
+.m7-inclusivity-notes p{margin:0}
+
 

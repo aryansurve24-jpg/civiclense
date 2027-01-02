@@ -1,10 +1,10 @@
 # Module 4 checklist — Inspection Management
 
-- [ ] Ranked candidate queue is available.
-- [ ] Candidate detail shows issue type, priority, confidence, evidence and freshness.
-- [ ] Staff assignment and target date can be recorded.
-- [ ] Outcomes include verified, not found, duplicate, resolved and deferred.
-- [ ] Original report records remain traceable after duplicate clustering.
-- [ ] Human approval is required before status changes are final.
-- [ ] Inspection history is retained.
-- [ ] API validation and workflow tests pass.
+- [x] Ranked candidate queue is available.
+- [x] Candidate detail shows issue type, priority, confidence, evidence and freshness.
+- [x] Staff assignment and target date can be recorded.
+- [x] Outcomes include verified, not found, duplicate, resolved and deferred.
+- [x] Original report records remain traceable after duplicate clustering.
+- [x] Human approval is required before status changes are final.
+- [x] Inspection history is retained.
+- [x] API validation and workflow tests pass.

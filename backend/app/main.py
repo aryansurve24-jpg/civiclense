@@ -3,9 +3,15 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.admin_routes import router as admin_router
+from app.api.analytics_routes import router as analytics_router
 from app.api.auth_routes import router as auth_router
+from app.api.citizen_action_routes import router as citizen_action_router
+from app.api.inspection_routes import router as inspection_router
+from app.api.intelligence_routes import router as intelligence_router
+from app.api.map_routes import router as map_router
 from app.api.org_routes import router as org_router
 from app.api.overview_routes import router as overview_router
+from app.api.route_routes import router as route_router
 from app.api.routes import router as core_router
 from app.core.config import settings
 from app.db.init_db import init_database
@@ -45,6 +51,12 @@ app.include_router(auth_router, prefix="/api")
 app.include_router(org_router, prefix="/api")
 app.include_router(admin_router, prefix="/api")
 app.include_router(overview_router, prefix="/api")
+app.include_router(citizen_action_router, prefix="/api")
+app.include_router(map_router, prefix="/api")
+app.include_router(intelligence_router, prefix="/api")
+app.include_router(inspection_router, prefix="/api")
+app.include_router(analytics_router, prefix="/api")
+app.include_router(route_router, prefix="/api")
 
 
 @app.get("/health")
